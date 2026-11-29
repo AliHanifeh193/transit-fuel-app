@@ -12,7 +12,15 @@
   const sectionCards = [...container.querySelectorAll(":scope > .section-card")];
   const bottom = document.querySelector("body > .bottom-bar");
   const extras = document.getElementById("bottomFeedbackAndApprovalSection");
-  const dataCard = container.querySelector(':scope > .card[aria-label="مدیریت داده"]');
+  const dataCard = document.querySelector('.card[aria-label="مدیریت داده"]');
+  // These two sections are nested in the legacy footer, not in the main container.
+  // Moving the existing nodes (rather than cloning them) preserves all event handlers.
+  if (tank && companyPanel && companyPanel.parentElement !== container) {
+    container.insertBefore(companyPanel, tank);
+  }
+  if (dataCard && dataCard.parentElement !== container) {
+    container.insertBefore(dataCard, companyPanel || tank);
+  }
   const labels = {
     dashboard: ["داشبورد", "نتایج زنده محاسبات سوختِ سفر فعلی روی این دستگاه؛ آمار کلی شرکت نیست."],
     drivers: ["رانندگان", "ورود راننده و مشاهده امکانات مختص حساب راننده پس از احراز هویت."],
@@ -80,7 +88,7 @@
     }
     // The old secondary section selector is intentionally hidden: the new cards replace it.
     // Approval / feedback remain part of the existing program; they are not deleted.
-    // Existing approval and feedback remain intact for later navigation enhancements.
+    // Legacy approval/feedback are available only within the accounting workspace.\n    if (key === "accounting" && role === "accounting") show(extras);
 
     // Keep the initial guest screen compact even without JS storage initialization.
     document.body.classList.add("ud-shell");
