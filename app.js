@@ -848,6 +848,10 @@ function handleInputChange() {
 }
 
 function addBorderFuelItem() {
+  if (!validateNumericEntryFields([document.getElementById("bfAmount"),document.getElementById("bfLiters")])) {
+    showToast("مبلغ یا مقدار سوخت مرزی معتبر نیست");
+    return;
+  }
   const zone = document.getElementById("bfZone").value;
   const type = document.getElementById("bfType").value;
   const borderName = document.getElementById("bfBorderName").value.trim() || (zone === "IRAN" ? "مرز ایران" : "مرز خارج");
@@ -995,6 +999,10 @@ function clearPendingReceipt() {
 }
 
 function addTripExpenseItem() {
+  if (!validateNumericEntryFields([document.getElementById("expAmount")])) {
+    showToast("مبلغ هزینه معتبر نیست");
+    return;
+  }
   const scope = document.getElementById("expScope").value;
   const title = document.getElementById("expTitle").value.trim() || (scope === "INSIDE_IRAN" ? "هزینه داخل ایران" : "هزینه خارج از ایران");
   const currency = document.getElementById("expCurrency").value;
@@ -1578,7 +1586,11 @@ document.getElementById("fxApplyButton")?.addEventListener("click",()=>{
   const {suggested,quote}=pendingFxSuggestion;
   if(!window.confirm("چهار نرخ پیشنهادی بازار آزاد در پیش‌نویس فعلی اعمال شوند؟ تسویه‌های قبلی تغییر نمی‌کنند."))return;
   for(const key of fxInputIds)document.getElementById("rate"+key).value=suggested[key];
-  readFormIntoState();
+  if (!readFormIntoState()) {
+    msg.textContent="ابتدا فیلد عددی نامعتبر را اصلاح کنید و سپس پیشنهاد نرخ جدید بگیرید.";
+    pendingFxSuggestion=null; btn.disabled=true;
+    return;
+  }
   state.fxRateInfo={
     source:quote.source,dates:{...quote.dates},updated:{...quote.updated},
     confirmedAt:new Date().toISOString(),confirmedRates:{...suggested}
