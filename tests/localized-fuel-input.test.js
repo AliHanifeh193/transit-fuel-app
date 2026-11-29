@@ -63,6 +63,9 @@ test("numeric entry UI accepts localized input but warns instead of silently con
   assert.match(app,/کسری مصرف نسبت به سهمیه شرکت/);
   assert.match(app,/parseNumber\(event\.target\.value\)/);
   assert.match(html,/id="numericEntryWarning"/);
+  const nav=fs.readFileSync(path.join(__dirname,"../unified-dashboard.js"),"utf8");
+  assert.match(nav,/show\(sectionCards\[3\]\); \/\/ Border fuel purchases and fines/);
+  assert.match(nav,/show\(sectionCards\[4\]\); \/\/ Domestic and foreign trip expenses/);
   for(const id of ["initialFuel","companyQuota","outboundKm","returnKm","bfAmount","bfLiters","expAmount","rateTRY"]){
     assert.match(html,new RegExp('id="'+id+'" type="text" inputmode="decimal"'));
   }
