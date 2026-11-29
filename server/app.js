@@ -9,6 +9,7 @@ const {DatabaseSync,backup} = require("node:sqlite");
 const {normalizePhone,maskPhone,newChallenge,verifyCode,webhookSms} = require("./sms-auth");
 const {providerSms,assertSmsSettings} = require("./sms-providers");
 const {localPreviewEnabled} = require("./sandbox-preview");
+const {ENDPOINT: FX_ENDPOINT, normalizeFxRows} = require("./fx-suggestions");
 const {calculate, fields, currencies} = require("../calculations");
 const root = path.resolve(__dirname, "..");
 const assets = new Map(Object.entries({
@@ -254,6 +255,7 @@ function createServer({filename, origin, secure = true, authMode = "password", s
     db.prepare("INSERT INTO auth_settings(key,value) VALUES('mode',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(authMode);
   });
   const attempts=new Map(), otpRequests=new Map();
+  let fxCache = null, fxInFlight = null;
   const hash = token => createHash("sha256").update(token).digest("hex");
   const cookie = secure ? "__Host-transit" : "transit";
   function setCookie(res, token, age) {
@@ -289,6 +291,25 @@ function createServer({filename, origin, secure = true, authMode = "password", s
     const method = req.method;
     if (method !== "GET") requireCondition(req.headers.origin === origin, 403, "invalid_origin");
     const token = req.headers.cookie?.split(/;\s*/).find(value => value.startsWith(cookie + "="))?.split("=")[1];
+    if (method === "GET" && route === "/api/fx-reference") {
+      if (fxCache && Date.now() - fxCache.fetchedAtMs < 10 * 60_000) return fxCache.data;
+      if (!fxInFlight) {
+        fxInFlight = (async () => {
+          try {
+            const response = await fetch(FX_ENDPOINT, {signal: AbortSignal.timeout(7000), headers:{"Accept":"application/json"}});
+            if (!response.ok) throw Error("fx_upstream_error");
+            const raw = await response.text();
+            if (raw.length > 100_000) throw Error("invalid_fx_feed");
+            const data = normalizeFxRows(JSON.parse(raw));
+            fxCache = {data, fetchedAtMs:Date.now()};
+            return data;
+          } catch {
+            throw new RequestError(503, "fx_reference_unavailable");
+          }
+        })().finally(() => { fxInFlight = null; });
+      }
+      return fxInFlight;
+    }
     if (method === "GET" && route === "/api/health") {
       db.prepare("SELECT 1").get();
       return {status: "ok", version: "1.0.0", authMode};
