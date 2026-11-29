@@ -11,6 +11,7 @@ const {providerSms,assertSmsSettings,assertBulkSmsSettings} = require("./sms-pro
 const {localPreviewEnabled} = require("./sandbox-preview");
 const {ENDPOINT: FX_ENDPOINT, normalizeFxRows} = require("./fx-suggestions");
 const {calculate, fields, currencies} = require("../calculations");
+const {calculateSettlement,validateAdjustments} = require("./settlement");
 const root = path.resolve(__dirname, "..");
 const assets = new Map(Object.entries({
   "index.html": "text/html; charset=utf-8",
@@ -65,6 +66,10 @@ function openDatabase(filename) {
       revision INTEGER, at TEXT NOT NULL, note TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS audit_trip_events ON audit (entity, action, id);
+    CREATE TABLE IF NOT EXISTS trip_settlements (
+      trip_id TEXT PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+      payload TEXT NOT NULL, reviewed_by TEXT NOT NULL, reviewed_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS feedback (
       id TEXT PRIMARY KEY, actor TEXT NOT NULL REFERENCES users(id), message TEXT NOT NULL, at TEXT NOT NULL
     );
@@ -191,11 +196,21 @@ function validatedTrip(data) {
   return clean;
 }
 
-function visibleTrip(db, row) {
+function visibleTrip(db, row, viewerRole = "driver") {
   const data = JSON.parse(row.data);
+  const totals = calculate(data);
+  const financeRow = db.prepare("SELECT * FROM trip_settlements WHERE trip_id=?").get(row.id);
+  const finance = financeRow ? JSON.parse(financeRow.payload) : null;
+  const canSeeDraftFinance = viewerRole === "admin" || viewerRole === "accounting";
+  const settlement = finance && (canSeeDraftFinance || row.status === "settled")
+    ? {...finance,reviewedBy:financeRow.reviewed_by,reviewedAt:financeRow.reviewed_at}
+    : null;
   const eventTime = db.prepare("SELECT at FROM audit WHERE entity=? AND action=? ORDER BY id DESC LIMIT 1");
+  const exposedTotals = {...totals};
+  // The old calculator's "net" is never final without staff review and approval.
+  if (viewerRole === "driver" && row.status !== "settled") delete exposedTotals.netPayoutToman;
   return {
-    ...row, data, totals: calculate(data),
+    ...row, data, totals: exposedTotals, settlement,
     createdAt: data.createdAt ?? null,
     submissionRequestedAt: data.submissionRequestedAt ?? null,
     submittedAt: eventTime.get(row.id, "submitted")?.at ?? null,
@@ -547,10 +562,9 @@ function createServer({filename, origin, secure = true, authMode = "password", s
     if (trip) {
       const id = trip[1];
       if (method === "GET") {
-        requireCondition(user.role !== "admin", 403, "forbidden");
         const row = db.prepare("SELECT * FROM trips WHERE id=? AND (? != 'driver' OR driver_id=?)").get(id, user.role, user.id);
         requireCondition(row, 404, "not_found");
-        return visibleTrip(db, row);
+        return visibleTrip(db, row, user.role);
       }
       if (method === "PUT") {
         requireCondition(user.role === "driver", 403, "forbidden");
@@ -566,7 +580,7 @@ function createServer({filename, origin, secure = true, authMode = "password", s
             if (original.createdAt == null) delete draft.createdAt;
             else draft.createdAt = original.createdAt;
             if (row.status === "submitted" && row.revision === body.revision + 1 && row.vehicle_id === vehicle && isDeepStrictEqual(original, draft)) {
-              return visibleTrip(db, row);
+              return visibleTrip(db, row, user.role);
             }
           }
           requireCondition((row?.revision || 0) === body.revision && (!row || row.status === "rejected"), 409, "trip_conflict");
@@ -579,26 +593,44 @@ function createServer({filename, origin, secure = true, authMode = "password", s
           else db.prepare("INSERT INTO trips (id,driver_id,vehicle_id,revision,status,data,updated) VALUES (?,?,?,?,'submitted',?,?)")
             .run(id, user.id, vehicle, revision, data, now);
           audit(db, user.id, id, "submitted", revision, "", now);
-          return visibleTrip(db, db.prepare("SELECT * FROM trips WHERE id=?").get(id));
+          return visibleTrip(db, db.prepare("SELECT * FROM trips WHERE id=?").get(id), user.role);
         });
       }
       if (method === "PATCH") {
-        requireCondition(user.role === "accounting", 403, "forbidden");
+        requireCondition(["admin","accounting"].includes(user.role),403,"forbidden");
         const body = await getBody(req);
-        const next = {review: ["submitted", "reviewed"], approve: ["reviewed", "approved"],
-          reject: ["reviewed", "rejected"], settle: ["approved", "settled"]}[body.action];
-        requireCondition(Array.isArray(next), 400, "invalid_action");
-        const note = text(body.note || "", 1000, ["reject", "settle"].includes(body.action));
+        const transition = {
+          review: ["submitted","reviewed","accounting"],
+          approve: ["reviewed","approved","admin"],
+          reject: ["reviewed","rejected",null],
+          settle: ["approved","settled","accounting"]
+        }[body.action];
+        requireCondition(Boolean(transition),400,"invalid_action");
+        requireCondition(!transition[2] || user.role === transition[2],403,"forbidden");
+        const note = text(body.note || "", 1000, ["reject","settle"].includes(body.action));
+        let settlementInput = null;
+        if (body.action === "review") {
+          try { settlementInput = validateAdjustments(body.adjustments); }
+          catch { throw new RequestError(400,"invalid_settlement_adjustments"); }
+        }
         return atomic(db, () => {
           const row = db.prepare("SELECT * FROM trips WHERE id=?").get(id);
-          requireCondition(row, 404, "not_found");
-          requireCondition(row.revision === body.revision && row.status === next[0], 409, "trip_conflict");
+          requireCondition(row,404,"not_found");
+          requireCondition(row.revision === body.revision && row.status === transition[0],409,"trip_conflict");
           const revision = row.revision + 1;
           const now = new Date().toISOString();
+          if (body.action === "review") {
+            const calculated = calculateSettlement(calculate(JSON.parse(row.data)).netPayoutToman, settlementInput);
+            db.prepare("INSERT INTO trip_settlements(trip_id,payload,reviewed_by,reviewed_at) VALUES(?,?,?,?) ON CONFLICT(trip_id) DO UPDATE SET payload=excluded.payload,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at")
+              .run(id, JSON.stringify(calculated), user.id, now);
+          } else if (body.action === "approve" || body.action === "settle") {
+            requireCondition(db.prepare("SELECT 1 FROM trip_settlements WHERE trip_id=?").get(id),409,"settlement_not_reviewed");
+          }
+          if (body.action === "reject") db.prepare("DELETE FROM trip_settlements WHERE trip_id=?").run(id);
           db.prepare("UPDATE trips SET status=?,revision=?,updated=?,note=? WHERE id=?")
-            .run(next[1], revision, now, note, id);
-          audit(db, user.id, id, next[1], revision, note, now);
-          return visibleTrip(db, db.prepare("SELECT * FROM trips WHERE id=?").get(id));
+            .run(transition[1],revision,now,note,id);
+          audit(db,user.id,id,transition[1],revision,note,now);
+          return visibleTrip(db, db.prepare("SELECT * FROM trips WHERE id=?").get(id),user.role);
         });
       }
     }
