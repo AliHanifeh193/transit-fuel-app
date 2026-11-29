@@ -1,33 +1,31 @@
 "use strict";
 
-const CURRENCIES = Object.freeze(["TRY", "EUR", "AZN"]);
-const SOURCE = "Frankfurter reference rates (api.frankfurter.dev/v2)";
-const ENDPOINT = "https://api.frankfurter.dev/v2/rates?base=usd&quotes=try,eur,azn";
+const CURRENCIES = Object.freeze(["USD","TRY","EUR","AZN"]);
+const SOURCE = "NerkhAra Tehran free market";
+const ENDPOINT = "https://nerkhara.com/api/v1/latest.json";
 
-function normalizeFxRows(rows, today = new Date()) {
-  if (!Array.isArray(rows)) throw Error("invalid_fx_feed");
-  const rates = {}, dates = {};
-  for (const row of rows) {
-    if (!row || row.base !== "USD" || !CURRENCIES.includes(row.quote)) continue;
-    if (!(typeof row.rate === "number" && Number.isFinite(row.rate) && row.rate > 0 && row.rate < 1e7)
-        || !/^\d{4}-\d{2}-\d{2}$/.test(row.date || "")
-        || !Number.isFinite(Date.parse(row.date + "T00:00:00Z"))) throw Error("invalid_fx_feed");
-    const age = today.getTime() - Date.parse(row.date + "T00:00:00Z");
-    if (age < -2 * 86400000 || age > 7 * 86400000) throw Error("stale_fx_feed");
-    if (Object.hasOwn(rates, row.quote)) throw Error("invalid_fx_feed");
-    rates[row.quote] = row.rate;
-    dates[row.quote] = row.date;
+function normalizeFxRows(payload, now = new Date()) {
+  if (!payload || payload.api !== "nerkhara/v1" || !Array.isArray(payload.items)) throw Error("invalid_fx_feed");
+  const rates = {},dates = {},updated = {};
+  const mapping = {usd:"USD",try:"TRY",eur:"EUR",azn:"AZN"};
+  for (const item of payload.items) {
+    const key = mapping[item?.id];
+    if (!key) continue;
+    if (Object.hasOwn(rates,key)) throw Error("invalid_fx_feed");
+    if (item.family !== "currency" || item.unit !== "IRT" || item.stale !== false
+      || typeof item.price !== "number" || !Number.isFinite(item.price) || item.price <= 0 || item.price > 1e12
+      || typeof item.updated_utc !== "string") throw Error("invalid_fx_feed");
+    const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z)?$/.test(item.updated_utc)
+      ? item.updated_utc.replace(/Z?$/, "Z") : "";
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) throw Error("invalid_fx_feed");
+    const age = now.getTime() - ms;
+    if (age < -300000 || age > 3*60*60*1000) throw Error("stale_fx_feed");
+    rates[key]=Math.round(item.price);
+    dates[key]=iso.slice(0,10);
+    updated[key]=iso;
   }
-  if (CURRENCIES.some(key => !rates[key])) throw Error("incomplete_fx_feed");
-  return {base:"USD", rates, dates, source:SOURCE};
+  if(CURRENCIES.some(key=>!rates[key])) throw Error("incomplete_fx_feed");
+  return {base:"IRT",rates,dates,updated,source:SOURCE, unit:"IRT",priceType:"indicative_free_market"};
 }
-
-function deriveTomanSuggestions(usdToman, quotes) {
-  if (!(typeof usdToman === "number" && Number.isFinite(usdToman) && usdToman > 0 && usdToman <= 1e12))
-    throw Error("invalid_usd_anchor");
-  const data = quotes.rates;
-  if (!data || CURRENCIES.some(key => !(Number.isFinite(data[key]) && data[key] > 0))) throw Error("invalid_fx_feed");
-  // 1 USD = q units of quote currency; 1 quote unit = USD anchor / q tomans.
-  return Object.fromEntries(CURRENCIES.map(key => [key, Math.round(usdToman / data[key])]));
-}
-module.exports = {ENDPOINT, SOURCE, CURRENCIES, normalizeFxRows, deriveTomanSuggestions};
+module.exports={ENDPOINT,SOURCE,CURRENCIES,normalizeFxRows};
