@@ -33,7 +33,7 @@ async function main(){
   const filename=TEST_DB;
   // Hardcoded path and account; never run against an arbitrary DB.
   if(process.argv.length!==2 || !inTestArea(filename))throw Error("LOCAL_TEST_ONLY");
-  const password=fs.readFileSync(0,"utf8").replace(/\r?\n$/,"");
+  const password=fs.readFileSync(0,"utf8").replace(/[\r\n]+$/,"");
   if(password.length<12||password.length>128||/[\r\n\x00]/.test(password))throw Error("PASSWORD_MUST_BE_12_TO_128_CHARS_SINGLE_LINE");
   if(!fs.existsSync(filename)||!fs.statSync(filename).isFile())throw Error("ISOLATED_TEST_DB_MISSING");
   const backupDir=path.win32.join(TEST_ROOT,"backups");
