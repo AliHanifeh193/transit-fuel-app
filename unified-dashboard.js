@@ -59,7 +59,7 @@
       show(companyPanel);
       if (role && !options.silent) {
         if (key === "fleet" && role === "admin") selectWorkspace("users");
-        else if (key === "accounting" && role === "accounting") selectWorkspace("trips");
+        else if (key === "accounting" && (role === "accounting" || role === "admin")) selectWorkspace("trips");
         else if (key === "drivers" && role === "driver") selectWorkspace("send");
         else if (key === "company") selectWorkspace(role === "admin" ? "users" : role === "accounting" ? "trips" : "send");
       }
@@ -91,7 +91,7 @@
     // The old secondary section selector is intentionally hidden: the new cards replace it.
     // Approval / feedback remain part of the existing program; they are not deleted.
     // Legacy approval/feedback are available only within the accounting workspace.
-    if (key === "accounting" && role === "accounting") show(extras);
+    // Local legacy approval controls remain hidden: only the authenticated company workflow may approve settlement.
 
     // Keep the initial guest screen compact even without JS storage initialization.
     document.body.classList.add("ud-shell");
