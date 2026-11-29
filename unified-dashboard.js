@@ -88,13 +88,17 @@
     }
     // The old secondary section selector is intentionally hidden: the new cards replace it.
     // Approval / feedback remain part of the existing program; they are not deleted.
-    // Legacy approval/feedback are available only within the accounting workspace.\n    if (key === "accounting" && role === "accounting") show(extras);
+    // Legacy approval/feedback are available only within the accounting workspace.
+    if (key === "accounting" && role === "accounting") show(extras);
 
     // Keep the initial guest screen compact even without JS storage initialization.
     document.body.classList.add("ud-shell");
     if (!options.silent) nav.scrollIntoView({behavior: "smooth", block: "start"});
   }
 
+  window.addEventListener("transit-dashboard-select", event => {
+    if (labels[event.detail?.key]) render(event.detail.key);
+  });
   nav.addEventListener("click", event => {
     const card = event.target.closest("[data-ud-card]");
     if (!card || !nav.contains(card)) return;
