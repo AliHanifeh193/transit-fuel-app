@@ -13,15 +13,15 @@ test("SMS.ir bulk OTP uses same API key with authorized line, not template",asyn
  const calls=[];
  const fetchFn=async(url,options)=>{
   calls.push({url,options});
-  return {ok:true,json:async()=>({status:1,data:{packId:"cbd498eb-3997-4f9e-85c8-a8135a5fdc3a"}})};
+  return {ok:true,json:async()=>({status:1,data:{packId:"cbd498eb-3997-4f9e-85c8-a8135a5fdc3a",messageIds:[34567]}})};
  };
  await providerSms("+989121234567","123456",{env,fetchFn});
  assert.equal(calls.length,1);
  assert.equal(calls[0].url,"https://api.sms.ir/v1/send/bulk");
  assert.equal(calls[0].options.headers["X-API-KEY"],"test-key-only");
  const body=JSON.parse(calls[0].options.body);
- assert.equal(body.lineNumber,"30001234");
- assert.deepEqual(body.mobiles,["9121234567"]);
+ assert.equal(body.lineNumber,30001234);
+ assert.deepEqual(body.mobiles,["09121234567"]);
  assert.match(body.messageText,/123456/);
  assert.match(body.messageText,/https:\/\/transit\.example\.com/);
  assert.ok(!Object.hasOwn(body,"templateId"));
