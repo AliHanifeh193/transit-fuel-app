@@ -208,7 +208,7 @@ function visibleTrip(db, row, viewerRole = "driver") {
   const eventTime = db.prepare("SELECT at FROM audit WHERE entity=? AND action=? ORDER BY id DESC LIMIT 1");
   const exposedTotals = {...totals};
   // The old calculator's "net" is never final without staff review and approval.
-  if (viewerRole === "driver" && row.status !== "settled") delete exposedTotals.netPayoutToman;
+  if (viewerRole === "driver") delete exposedTotals.netPayoutToman;
   return {
     ...row, data, totals: exposedTotals, settlement,
     createdAt: data.createdAt ?? null,
