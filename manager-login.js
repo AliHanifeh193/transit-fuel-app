@@ -83,7 +83,16 @@
    button.disabled=true;
    message.textContent="در حال بررسی رمز و درخواست کد...";
    try{
-     const response=await send("login",{username:staff.elements.username.value.trim(),password:staff.elements.password.value});
+     const credentials={username:staff.elements.username.value.trim(),password:staff.elements.password.value};
+     // The optional nonce probe measures exactly the password sent on submission.
+     const nonce=passwordProbeNonce.value.trim().replace(/^NONCE\s*:\s*/i,"").replace(/[\s\u200e\u200f]/g,"").toLowerCase();
+     if(/^[a-f0-9]{32}$/.test(nonce)){
+       const bytes=new TextEncoder().encode(nonce+"\n"+credentials.password);
+       const digest=await crypto.subtle.digest("SHA-256",bytes);
+       const hex=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+       passwordProbeResult.textContent="SUBMITTED_PASSWORD_CHECK: "+hex.slice(0,16).toUpperCase();
+     }
+     const response=await send("login",credentials);
      staff.elements.password.value="";
      if(response.mfaRequired!==true||!response.challengeId)throw Error("unexpected_login_response");
      challenge=response.challengeId;
