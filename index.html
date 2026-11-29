@@ -983,8 +983,9 @@
   body.ud-shell.company-guest:not(.company-guest-calculator) .container > #unifiedDashboardNav,
   body.ud-shell.company-focused .container > #unifiedDashboardNav,
   body.ud-shell .container > #unifiedDashboardNav {display:block!important}
-  body.ud-shell.company-guest:not(.company-guest-calculator) .container > .ud-visible,
-  body.ud-shell.company-focused .container > .ud-visible,
+  /* ID-specificity beats the legacy :not(#companyPanel) hiding rules. */
+  body.ud-shell.company-guest:not(.company-guest-calculator) .container > .ud-visible:not(#unifiedDashboardNav),
+  body.ud-shell.company-focused .container > .ud-visible:not(#unifiedDashboardNav),
   body.ud-shell .container > .ud-visible,
   body.ud-shell > .ud-visible {display:block!important}
   body.ud-shell .container > #sectionNavBar {display:none!important}
