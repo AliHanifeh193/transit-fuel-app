@@ -5,7 +5,7 @@ const { scryptSync, timingSafeEqual } = require("node:crypto");
 const filename = "I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite";
 let password = "";
 try {
-  password = fs.readFileSync(0,"utf8").replace(/\r?\n$/,"");
+  password = fs.readFileSync(0,"utf8").replace(/[\r\n]+$/,"");
   const db = new DatabaseSync(filename,{readOnly:true});
   try {
     const user = db.prepare("SELECT credential FROM users WHERE username=? AND role='admin' AND active=1").get("transit-admin");
