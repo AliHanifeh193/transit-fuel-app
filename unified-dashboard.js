@@ -36,6 +36,7 @@
   function render(key, options = {}) {
     if (!labels[key]) return;
     selected = key;
+    document.body.dataset.udView = key;
     resetViews();
     heading.textContent = labels[key][0];
     hint.textContent = labels[key][1];
@@ -48,7 +49,7 @@
     // Existing markup and event handlers stay in place: only visibility changes.
     if (key === "company" || key === "drivers" || key === "accounting" || key === "fleet") {
       show(companyPanel);
-      if (role) {
+      if (role && !options.silent) {
         if (key === "fleet" && role === "admin") selectWorkspace("users");
         else if (key === "accounting" && role === "accounting") selectWorkspace("trips");
         else if (key === "drivers" && role === "driver") selectWorkspace("send");
@@ -79,7 +80,7 @@
     }
     // The old secondary section selector is intentionally hidden: the new cards replace it.
     // Approval / feedback remain part of the existing program; they are not deleted.
-    if (key === "accounting" && role === "accounting") show(extras);
+    // Existing approval and feedback remain intact for later navigation enhancements.
 
     // Keep the initial guest screen compact even without JS storage initialization.
     document.body.classList.add("ud-shell");
