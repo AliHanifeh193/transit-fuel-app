@@ -21,6 +21,7 @@ const assets = new Map(Object.entries({
   "calculations.js": "text/javascript; charset=utf-8",
   "storage.js": "text/javascript; charset=utf-8",
   "company.js": "text/javascript; charset=utf-8",
+  "unified-dashboard.js": "text/javascript; charset=utf-8",
   "i18n.js": "text/javascript; charset=utf-8",
   "i18n-catalog.js": "text/javascript; charset=utf-8",
   "i18n-catalog-extra.js": "text/javascript; charset=utf-8",
