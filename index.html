@@ -756,6 +756,18 @@
       background:rgba(15,23,42,.66);
     }
     #companyWorkspace .company-workspace-toolbar h3 { flex:1 1 260px; margin:0; line-height:1.5; }
+    /* Keep the initial company login clean; the calculator remains available on demand. */
+    body.company-guest:not(.company-guest-calculator) .container > :not(.top-header):not(#companyPanel) {
+      display:none!important;
+    }
+    body.company-guest:not(.company-guest-calculator) .top-header .header-actions,
+    body.company-guest:not(.company-guest-calculator) .top-header .save-status {
+      display:none!important;
+    }
+    body.company-guest .container {max-width:1120px}
+    #companyGuestActions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+    #companyGuestActions[hidden] {display:none!important}
+    #companyGuestCalculator {padding:10px 16px}
     /* Role-focused dashboards: managers and accountants see only their workspace. */
     body.company-focused .container > :not(.top-header):not(#companyPanel) {
       display:none!important;
@@ -1618,6 +1630,10 @@
     <section class="card" id="companyPanel" aria-label="سامانه شرکت">
       <h2>سامانه شرکت</h2>
       <p id="companyStatus" role="status"></p>
+      <div id="companyGuestActions">
+        <p>برای مدیریت شرکت وارد حساب خود شوید. محاسبات آزمایشی بدون ورود نیز در همین پنجره در دسترس است.</p>
+        <button id="companyGuestCalculator" type="button" class="btn btn-ghost" aria-expanded="false">نمایش محاسبه‌گر بدون ورود</button>
+      </div>
       <form id="companyLogin">
         <label>نام کاربری <input name="username" autocomplete="username" required></label>
         <label>رمز عبور <input name="password" type="password" autocomplete="current-password" required></label>
