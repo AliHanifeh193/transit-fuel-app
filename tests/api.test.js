@@ -98,7 +98,7 @@ test("company workflow with isolated accounts, idempotent submission, conflict d
   assert.equal(reviewedFirst.settlement.finalToman, 43_000);
   assert.equal((await call(route, 200, {cookie: driver})).value.settlement, null);
   await action("approve", 2, 403, accounts);
-  await action("approve", 2, 409, admin);
+  await action("approve", 1, 409, admin);
   await action("reject", 2, 200, accounts, "اصلاح");
   const resubmitted = (await put(3, 200, {...data, createdAt: "2000-01-01T00:00:00Z"})).value;
   assert.equal(resubmitted.createdAt, submitted.createdAt);
