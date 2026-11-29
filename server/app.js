@@ -304,11 +304,15 @@ function createServer({filename, origin, secure = true, authMode = "password", s
           samePasswordAsBrowser = check === expectedCheck;
         }
         let freshDatabasePasswordMatch = null;
+        let freshCredentialSameAsActive = null;
+        let freshCredentialTag = null;
         try {
           const fresh = new DatabaseSync(filename, {readOnly: true});
           try {
             const freshUser = fresh.prepare("SELECT credential FROM users WHERE username=? AND active=1").get(username);
             freshDatabasePasswordMatch = Boolean(freshUser && matchesPassword(password, freshUser.credential));
+            freshCredentialSameAsActive = Boolean(freshUser && user && freshUser.credential === user.credential);
+            freshCredentialTag = freshUser ? createHash("sha256").update(freshUser.credential).digest("hex").slice(0,16) : null;
           } finally { fresh.close(); }
         } catch { /* Diagnostics must never interrupt login. */ }
         console.log("LOCAL_LOGIN_DIAG", JSON.stringify({
@@ -318,7 +322,9 @@ function createServer({filename, origin, secure = true, authMode = "password", s
           accountFound: Boolean(user),
           passwordMatch: Boolean(match),
           samePasswordAsBrowser,
-          freshDatabasePasswordMatch
+          freshDatabasePasswordMatch,
+          freshCredentialSameAsActive,
+          freshCredentialTag
         }));
       }
       requireCondition(match && user, 401, "invalid_credentials");
