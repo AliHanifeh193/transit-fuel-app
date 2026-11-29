@@ -1309,6 +1309,17 @@
           <span class="field-hint">محاسبه مستقیم</span>
         </div>
       </div>
+      <div class="sub-box" id="fxOnlinePanel" style="margin-top:16px">
+        <div class="sub-box-title">🌐 پیشنهاد نرخ مرجع آنلاین (با تأیید دستی)</div>
+        <p class="section-hint">ابتدا نرخ هر دلار به تومان را طبق نرخ معامله شرکت وارد کنید. سامانه نسبت مرجع دلار به لیر، یورو و مانات را دریافت می‌کند؛ هیچ نرخی خودکار اعمال نمی‌شود.</p>
+        <div class="company-action-row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-primary" id="fxFetchButton">دریافت نرخ پیشنهادی آنلاین</button>
+          <button type="button" class="btn btn-success" id="fxApplyButton" disabled>تأیید و اعمال نرخ‌های پیشنهادی</button>
+        </div>
+        <p id="fxOnlineStatus" role="status" aria-live="polite" style="margin-top:10px;color:#cbd5e1">نرخ‌های فعلی دستی هستند؛ اتصال اینترنت برای محاسبه و ثبت سفر الزامی نیست.</p>
+        <div id="fxOnlinePreview" hidden style="padding:12px;margin-top:8px;border:1px solid rgba(56,189,248,.35);border-radius:10px"></div>
+        <p id="fxAppliedStatus" class="field-hint"></p>
+      </div>
     </section>
 
     <section class="section-card">
