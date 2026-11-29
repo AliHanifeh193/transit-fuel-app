@@ -275,6 +275,21 @@ function createServer({filename, origin, secure = true, authMode = "password", s
       const password = textLength(body.password, 128);
       const user = db.prepare("SELECT * FROM users WHERE username=? AND active=1").get(username);
       const match = matchesPassword(password, user?.credential);
+      // Explicitly enabled localhost-only diagnostic: never log credentials or tokens.
+      if (process.env.TRANSIT_LOGIN_DIAGNOSTICS === "1"
+          && process.env.TRANSIT_SMS_ENV === "sandbox"
+          && process.env.TRANSIT_HOST === "127.0.0.1"
+          && process.env.TRANSIT_PORT === "8112"
+          && origin === "http://localhost:8112"
+          && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase()) {
+        console.log("LOCAL_LOGIN_DIAG", JSON.stringify({
+          usernameExact: username === "transit-admin",
+          usernameLength: username.length,
+          passwordLength: password.length,
+          accountFound: Boolean(user),
+          passwordMatch: Boolean(match)
+        }));
+      }
       requireCondition(match && user, 401, "invalid_credentials");
       attempts.delete(ip);
       if(authMode==="sms"){
