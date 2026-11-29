@@ -10,6 +10,7 @@
   const cancelOtp = document.getElementById("cancelOtp");
   const status = document.getElementById("companyStatus");
   let activeUser;
+  let selectedWorkspaceTab = null;
   let authMode = "password";
   let pendingChallenge = null;
   let local = {};
@@ -276,13 +277,25 @@
     finally { headerLogout.disabled = false; }
   });
 
+  function applyRoleLayout() {
+    const role = activeUser?.role || "";
+    document.body.classList.toggle("company-focused", role === "admin" || role === "accounting");
+    document.body.classList.toggle("company-driver", role === "driver");
+    const companyPanel = document.getElementById("companyPanel");
+    const tankPanel = document.querySelector(".container > .tank-panel");
+    if (companyPanel && tankPanel && companyPanel.nextElementSibling !== tankPanel) {
+      tankPanel.parentNode.insertBefore(companyPanel, tankPanel);
+    }
+  }
+
   async function refresh() {
+    applyRoleLayout();
     headerLogout.hidden = !activeUser;
     workspace.hidden = !activeUser;
     login.hidden = Boolean(activeUser) || Boolean(pendingChallenge);
     driverForm.hidden = Boolean(activeUser) || authMode !== "sms" || Boolean(pendingChallenge);
     otpForm.hidden = Boolean(activeUser) || !pendingChallenge;
-    if (!activeUser) { workspace.replaceChildren(); return; }
+    if (!activeUser) { workspace.replaceChildren(); selectedWorkspaceTab=null; return; }
     await synchronize();
     let vehicles, trips;
     try {
@@ -299,76 +312,119 @@
       vehicles = local.owner === activeUser.id ? local.vehicles || [] : [];
       trips = [];
     }
-    const heading = element("h3", activeUser.name + " | " + roles[activeUser.role]);
+    const role = activeUser.role;
+    const heading = element("h3", activeUser.name + " | " + roles[role]);
     const toolbar = element("div", "");
     toolbar.className = "company-workspace-toolbar";
     const logoutButton = button("خروج از پنل", logoutFromPanel);
     logoutButton.classList.add("company-logout-button");
     toolbar.append(heading, button("به‌روزرسانی", refresh), logoutButton);
     workspace.replaceChildren(toolbar);
-    const credentials = element("details", "");
-    credentials.className = "company-password-details";
-    const current = input("password", 128);
-    const next = input("password", 128);
-    current.autocomplete = "current-password";
-    next.autocomplete = "new-password";
-    credentials.append(element("summary", "تغییر رمز عبور"), field("رمز فعلی", current), field("رمز جدید", next),
-      button("ذخیره رمز", async () => {
-        try {
-          await api("password", "POST", {current: current.value, next: next.value});
-        } finally {
-          current.value = "";
-          next.value = "";
-        }
-        activeUser = undefined;
-        status.textContent = "رمز عبور تغییر کرد. دوباره وارد شوید.";
-        await refresh();
-      }));
-    workspace.append(credentials);
-    if (activeUser.role === "driver") {
-      const vehicle = select(vehicles.filter(entry => entry.active).map(row => [row.id, row.plate]));
-      workspace.append(field("خودرو", vehicle), button("ارسال سفر فعلی", () => submit(vehicle.value)));
-      for (const entry of (local.pending || []).filter(item => item.userId === activeUser.id)) {
-        const row = element("p", "در صف ارسال: " + entry.payload.data.tripTitle);
-        row.append(button("حذف از صف", async () => {
-          if (syncing || !confirmLocalized("درخواست از صف ارسال حذف شود؟")) return;
-          await storeLocal({...local, pending: local.pending.filter(item => item.id !== entry.id)});
-          await refresh();
-        }));
-        workspace.append(row);
+
+    const tabDefinitions = role === "admin"
+      ? [["users","👥 کاربران و ناوگان"],["trips","🚛 سفرها"],["audit","📋 رویدادها"],["settings","⚙️ حساب و پیام"]]
+      : role === "accounting"
+        ? [["trips","💳 بررسی و تسویه"],["audit","📋 رویدادها"],["settings","⚙️ حساب و پیام"]]
+        : [["send","🚛 ارسال سفر"],["trips","📂 سفرهای من"],["settings","⚙️ حساب و پیام"]];
+    if (!tabDefinitions.some(([key]) => key === selectedWorkspaceTab)) selectedWorkspaceTab=tabDefinitions[0][0];
+
+    const tabBar=element("nav","");
+    tabBar.className="company-role-tabs";
+    tabBar.setAttribute("aria-label","بخش‌های پنل "+roles[role]);
+    const panels = new Map();
+    const tabButtons = new Map();
+    function selectTab(key) {
+      selectedWorkspaceTab=key;
+      for(const [name,panel] of panels) panel.hidden = name !== key;
+      for(const [name,tab] of tabButtons) {
+        const isCurrent=name===key;
+        tab.setAttribute("aria-pressed",String(isCurrent));
+        tab.classList.toggle("active",isCurrent);
       }
     }
-    if (activeUser.role === "admin") workspace.append(await administration(vehicles));
-    const details = element("section", "");
-    for (const trip of trips) {
-      const label = [trip.plate, trip.driver, states[trip.status], formatTimestamp(trip.updated)].join(" | ");
-      workspace.append(activeUser.role === "admin" ? element("p", label) : button(label, async () =>
-        describeTrip(details, await api("trips/" + trip.id))));
+    for(const [key,label] of tabDefinitions){
+      const tab=button(label,()=>selectTab(key));
+      tab.classList.add("company-role-tab");
+      tabButtons.set(key,tab);tabBar.append(tab);
+      const panel=element("section","");
+      panel.className="company-role-panel";
+      panel.dataset.roleTab=key;
+      panel.hidden=key!==selectedWorkspaceTab;
+      panels.set(key,panel);
     }
-    workspace.append(details);
-    if (activeUser.role !== "driver") {
-      const log = element("div", "");
-      let after = 0;
-      const auditActions = element("div", "");
-      auditActions.className = "company-action-row";
-      auditActions.append(button("نمایش رویدادهای حسابرسی", async () => {
-        for (const entry of await api("audit?after=" + after)) {
-          log.append(element("p", [formatTimestamp(entry.at), entry.action, entry.entity, entry.note].join(" | ")));
-          after = entry.id;
-        }
+    workspace.append(tabBar,...panels.values());
+    selectTab(selectedWorkspaceTab);
+
+    const settings=panels.get("settings");
+    const credentials=element("details","");
+    credentials.className="company-password-details";
+    const current=input("password",128),next=input("password",128);
+    current.autocomplete="current-password";
+    next.autocomplete="new-password";
+    credentials.append(element("summary","تغییر رمز عبور"),field("رمز فعلی",current),field("رمز جدید",next),
+      button("ذخیره رمز",async()=>{
+        try{await api("password","POST",{current:current.value,next:next.value});}
+        finally{current.value="";next.value="";}
+        activeUser=undefined;
+        status.textContent="رمز عبور تغییر کرد. دوباره وارد شوید.";
+        await refresh();
       }));
-      workspace.append(auditActions, log);
+    // Driver accounts normally use phone OTP. Preserve existing password tool for staff only.
+    if (role !== "driver") settings.append(credentials);
+
+    if(role==="driver"){
+      const send=panels.get("send");
+      send.append(element("h3","ارسال سفر جدید"));
+      send.append(element("p","فرم محاسبات سفر در بخش‌های پایین صفحه قرار دارد. پس از تکمیل، از همین بخش سفر را ارسال کنید."));
+      send.append(button("رفتن به فرم سفر",()=>{
+        document.getElementById("sectionNavBar")?.scrollIntoView({behavior:"smooth",block:"start"});
+      }));
+      const vehicle=select(vehicles.filter(entry=>entry.active).map(row=>[row.id,row.plate]));
+      send.append(field("خودرو",vehicle),button("ارسال سفر فعلی",()=>submit(vehicle.value)));
+      for(const entry of (local.pending||[]).filter(item=>item.userId===activeUser.id)){
+        const row=element("p","در صف ارسال: "+entry.payload.data.tripTitle);
+        row.append(button("حذف از صف",async()=>{
+          if(syncing||!confirmLocalized("درخواست از صف ارسال حذف شود؟"))return;
+          await storeLocal({...local,pending:local.pending.filter(item=>item.id!==entry.id)});
+          await refresh();
+        }));
+        send.append(row);
+      }
     }
-    const message = document.createElement("textarea");
-    message.maxLength = 4000;
-    const messageBox = element("div", "");
-    messageBox.className = "company-feedback-compose";
-    messageBox.append(field("پیام برای شرکت", message), button("ارسال بازخورد", async () => {
-      await api("feedback", "POST", {message: message.value});
-      message.value = "";
-      status.textContent = "بازخورد به شرکت ارسال شد";
+    if(role==="admin") panels.get("users").append(await administration(vehicles));
+
+    const tripPanel=panels.get("trips");
+    tripPanel.append(element("h3",role==="accounting"?"سفرهای در انتظار بررسی و تسویه":"فهرست سفرها"));
+    const details=element("section","");
+    for(const trip of trips){
+      const label=[trip.plate,trip.driver,states[trip.status],formatTimestamp(trip.updated)].join(" | ");
+      if(role==="admin") tripPanel.append(element("p",label));
+      else tripPanel.append(button(label,async()=>describeTrip(details,await api("trips/"+trip.id))));
+    }
+    if(!trips.length)tripPanel.append(element("p","هنوز سفری برای نمایش وجود ندارد."));
+    tripPanel.append(details);
+
+    if(role!=="driver"){
+      const auditPanel=panels.get("audit"), log=element("div","");
+      let after=0;
+      auditPanel.append(element("h3","رویدادهای حسابرسی"),
+        button("نمایش رویدادهای حسابرسی",async()=>{
+          for(const entry of await api("audit?after="+after)){
+            log.append(element("p",[formatTimestamp(entry.at),entry.action,entry.entity,entry.note].join(" | ")));
+            after=entry.id;
+          }
+        }),log);
+    }
+    const message=document.createElement("textarea");
+    message.maxLength=4000;
+    const messageBox=element("div","");
+    messageBox.className="company-feedback-compose";
+    messageBox.append(field("پیام برای شرکت",message),button("ارسال بازخورد",async()=>{
+      await api("feedback","POST",{message:message.value});
+      message.value="";
+      status.textContent="بازخورد به شرکت ارسال شد";
     }));
-    workspace.append(messageBox);
+    settings.append(messageBox);
   }
 
   // Switch to the OTP step immediately after a successful first factor.
