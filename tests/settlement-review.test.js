@@ -15,6 +15,18 @@ test("Final driver payout needs explicit financial adjustments and independent a
   assert.throws(()=>validateAdjustments(invalid),/invalid_settlement_adjustments/);
  }
 });
+test("Negative final settlement stays signed and is treated as driver debt",()=>{
+ const balance=calculateSettlement(1000,{commissionToman:0,bonusToman:0,advanceToman:3000,deductionsToman:500});
+ assert.equal(balance.finalToman,-2500);
+ const ui=fs.readFileSync(path.join(__dirname,"../company.js"),"utf8");
+ assert.match(ui,/const debt = amount < 0/);
+ assert.match(ui,/بدهی راننده:/);
+ assert.match(ui,/company-balance-debt/);
+ assert.match(ui,/#f87171/);
+ assert.match(ui,/ثبت بدهی نهایی راننده/);
+ assert.match(ui,/این کار به معنی دریافت وجه نیست/);
+});
+
 test("Manager approves; accounting reviews and records payment; driver sees final only after settlement",()=>{
  const server=fs.readFileSync(path.join(__dirname,"../server/app.js"),"utf8");
  const ui=fs.readFileSync(path.join(__dirname,"../company.js"),"utf8");
