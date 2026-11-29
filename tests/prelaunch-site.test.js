@@ -20,7 +20,7 @@ test("independent public review pages provide linked about, services, contact an
   const contents=Object.fromEntries(pages.map(name=>[name,fs.readFileSync(path.join(root,"public-site",name),"utf8")]));
   for(const [name,content] of Object.entries(contents)){
     assert.match(content,/lang="fa"/,name);
-    assert.doesNotMatch(content,/<form\\b|api[_-]?key|<iframe\\b/i,name);
+    assert.doesNotMatch(content,/<form\b|api[_-]?key|<iframe\b/i,name);
   }
   for(const target of ["about.html","services.html","contact.html","terms.html","privacy.html"]){
     assert.ok(contents["index.html"].includes('href="'+target+'"'),target);
