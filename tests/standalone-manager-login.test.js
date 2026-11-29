@@ -31,3 +31,9 @@ test("standalone manager login maintains two-factor server verification",()=>{
  assert.match(js,/window\.location\.replace/);
  assert.doesNotThrow(()=>new (require("node:vm").Script)(js));
 });
+
+test("manager login uses literal field values without FormData transformation",()=>{
+ const js=fs.readFileSync(path.join(root,"manager-login.js"),"utf8");
+ assert.match(js,/send\("login",\{username:staff\.elements\.username\.value\.trim\(\),password:staff\.elements\.password\.value\}\)/);
+ assert.doesNotMatch(js,/new FormData\(staff\)/);
+});
