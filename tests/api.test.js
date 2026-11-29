@@ -118,6 +118,8 @@ test("company workflow with isolated accounts, idempotent submission, conflict d
   await put(7, 409);
   const audit = (await call("audit", 200, {cookie: accounts})).value.filter(row => row.entity === id);
   assert.deepEqual(audit.map(row => row.revision), [1, 2, 3, 4, 5, 6, 7]);
+  assert.match(audit[1].note, /"commissionToman":5000/);
+  assert.match(audit[4].note, /"advanceToman":2000/);
   assert.deepEqual([settled.submittedAt, settled.approvedAt, settled.settledAt], [audit[3].at, audit[5].at, audit[6].at]);
   assert.ok(audit.every(({at}) => new Date(at).toISOString() === at));
   await call("audit", 403, {cookie: driver});
