@@ -83,7 +83,7 @@
    button.disabled=true;
    message.textContent="در حال بررسی رمز و درخواست کد...";
    try{
-     const response=await send("login",Object.fromEntries(new FormData(staff)));
+     const response=await send("login",{username:staff.elements.username.value.trim(),password:staff.elements.password.value});
      staff.elements.password.value="";
      if(response.mfaRequired!==true||!response.challengeId)throw Error("unexpected_login_response");
      challenge=response.challengeId;
