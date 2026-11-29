@@ -1,7 +1,7 @@
 "use strict";
 
 const PREFIX = "transit-fuel-pwa-";
-const CACHE_NAME = PREFIX + "1.0.10-role-panels";
+const CACHE_NAME = PREFIX + "1.0.11-single-window-entry";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./calculations.js", "./storage.js",
   "./company.js", "./app.js", "./i18n.js", "./i18n-catalog.js", "./i18n-catalog-extra.js", "./i18n-catalog-dynamic.js", "./i18n-catalog-app.js", "./privacy.html", "./icon-192.png", "./icon-512.png",
