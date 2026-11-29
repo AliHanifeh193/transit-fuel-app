@@ -6,7 +6,7 @@ const dbPath="I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite";
 const base="http://127.0.0.1:8112";
 const permittedOrigin="http://localhost:8112";
 async function main(){
-  let password=fs.readFileSync(0,"utf8").replace(/\r?\n$/,"");
+  let password=fs.readFileSync(0,"utf8").replace(/[\r\n]+$/,"");
   if(!password){console.log("CHECK: EMPTY_PASSWORD");process.exitCode=2;return;}
   let matched=false;
   const db=new DatabaseSync(dbPath,{readOnly:true});
