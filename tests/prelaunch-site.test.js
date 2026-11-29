@@ -28,5 +28,7 @@ test("independent public review pages provide linked about, services, contact an
   assert.match(contents["about.html"],/https:\/\/heavydriver\.ir\//);
   assert.match(contents["index.html"],/https:\/\/heavydriver\.ir\//);
   assert.match(contents["terms.html"],/قوانین و شرایط استفاده/);
-  assert.match(contents["contact.html"],/اطلاعات تماس/);
+  assert.match(contents["contact.html"],/اطلاعات تماس و پشتیبانی/);
+  assert.match(contents["contact.html"],/href="tel:\+989216950377"/);
+  assert.match(contents["contact.html"],/۰۹۲۱۶۹۵۰۳۷۷/);
 });
