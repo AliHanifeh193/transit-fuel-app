@@ -28,3 +28,9 @@ test("guest entry is compact and preserves the optional same-window calculator",
  assert.match(html,/body\.company-guest:not\(\.company-guest-calculator\)/);
  assert.match(html,/id="companyGuestActions"/);
 });
+
+test("initial HTML defaults to compact guest entry before JavaScript storage initialization",()=>{
+ const html=readFileSync(join(root,"index.html"),"utf8");
+ assert.match(html,/<body class="company-guest">/);
+ assert.match(html,/body\.company-guest:not\(\.company-guest-calculator\) \.container/);
+});
