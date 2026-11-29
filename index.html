@@ -974,8 +974,55 @@
       }
     </style>
 
+
+<style id="unifiedDashboardStyle">
+  body.ud-shell .container {max-width:1160px}
+  body.ud-shell .container > :not(.top-header):not(#unifiedDashboardNav):not(.ud-visible),
+  body.ud-shell > #bottomFeedbackAndApprovalSection:not(.ud-visible),
+  body.ud-shell > .bottom-bar:not(.ud-visible) {display:none!important}
+  body.ud-shell.company-guest:not(.company-guest-calculator) .container > #unifiedDashboardNav,
+  body.ud-shell.company-focused .container > #unifiedDashboardNav,
+  body.ud-shell .container > #unifiedDashboardNav {display:block!important}
+  body.ud-shell.company-guest:not(.company-guest-calculator) .container > .ud-visible,
+  body.ud-shell.company-focused .container > .ud-visible,
+  body.ud-shell .container > .ud-visible,
+  body.ud-shell > .ud-visible {display:block!important}
+  body.ud-shell .container > #sectionNavBar {display:none!important}
+  body.ud-shell .container > .ud-visible.section-hidden-by-nav,
+  body.ud-shell > .ud-visible.section-hidden-by-nav {display:block!important}
+  body.ud-shell .top-header {margin-bottom:14px}
+  #unifiedDashboardNav {margin:0 0 18px}
+  .ud-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .ud-card {color:#f1f5f9;text-align:right;min-width:0;min-height:96px;display:flex;align-items:center;gap:12px;
+    padding:14px;border:1px solid var(--ud-border,#38bdf8);border-radius:17px;
+    background:linear-gradient(135deg,var(--ud-bg,rgba(37,99,235,.3)),rgba(15,23,42,.9));
+    font-family:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+  .ud-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.25)}
+  .ud-card:focus-visible{outline:3px solid #f8fafc;outline-offset:2px}
+  .ud-card.active{box-shadow:inset 0 0 0 1px #e0f2fe,0 0 0 2px rgba(56,189,248,.4),0 10px 20px rgba(0,0,0,.2);
+    background:linear-gradient(135deg,rgba(14,165,233,.55),rgba(30,64,175,.65))}
+  .ud-icon{flex:none;font-size:1.6rem;line-height:1.2}
+  .ud-copy{min-width:0;display:grid;gap:5px}
+  .ud-name{font-size:1rem;font-weight:800;line-height:1.5}
+  .ud-subtitle{font-size:.72rem;color:#cbd5e1;line-height:1.5}
+  .ud-current{margin-top:18px;padding:14px 18px;display:flex;align-items:start;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.3);border-radius:16px}
+  .ud-current h2{font-size:1.2rem;margin:0 0 5px}
+  .ud-current p{font-size:.83rem;color:#cbd5e1;margin:0}
+  .ud-current .ud-info{font-size:.75rem;color:#7dd3fc;border:1px solid rgba(56,189,248,.3);
+    padding:4px 9px;border-radius:40px;white-space:nowrap}
+  body.ud-shell .bottom-bar.ud-visible{position:relative!important;bottom:auto!important;margin:14px auto!important;
+    max-width:1160px;width:calc(100% - 28px);background:rgba(15,23,42,.8);border-radius:14px}
+  body.ud-shell #companyPanel.ud-visible {padding:18px;border:1px solid rgba(148,163,184,.28);
+    border-radius:18px;background:rgba(15,23,42,.78)}
+  body.ud-shell #companyGuestActions{margin-bottom:18px}
+  @media(max-width:900px){.ud-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){.ud-cards{gap:8px}.ud-card{padding:11px;min-height:83px;gap:8px}
+    .ud-icon{font-size:1.3rem}.ud-name{font-size:.88rem}.ud-subtitle{font-size:.67rem}
+    .ud-current{padding:12px}}
+</style>
 </head>
-<body class="company-guest">
+<body class="company-guest ud-shell">
   <div id="toast" class="toast">انجام شد</div>
 
   <div class="container">
@@ -1022,6 +1069,36 @@
       </div>
     </header>
 
+    <nav id="unifiedDashboardNav" aria-label="بخش‌های سامانه مدیریت سوخت">
+      <div class="ud-cards">
+        <button type="button" class="ud-card" data-ud-card="dashboard" aria-pressed="false" style="--ud-bg:rgba(16,185,129,.34);--ud-border:#34d399">
+          <span class="ud-icon" aria-hidden="true">📊</span><span class="ud-copy"><span class="ud-name">داشبورد</span><span class="ud-subtitle">خلاصه محاسبات سوخت</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="drivers" aria-pressed="false" style="--ud-bg:rgba(14,116,144,.35);--ud-border:#38bdf8">
+          <span class="ud-icon" aria-hidden="true">👤</span><span class="ud-copy"><span class="ud-name">رانندگان</span><span class="ud-subtitle">ورود و پنل راننده</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="trips" aria-pressed="false" style="--ud-bg:rgba(37,99,235,.34);--ud-border:#60a5fa">
+          <span class="ud-icon" aria-hidden="true">🛣️</span><span class="ud-copy"><span class="ud-name">سفرها</span><span class="ud-subtitle">ثبت و پیگیری سفر</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="accounting" aria-pressed="false" style="--ud-bg:rgba(180,83,9,.28);--ud-border:#fb923c">
+          <span class="ud-icon" aria-hidden="true">🪙</span><span class="ud-copy"><span class="ud-name">حسابداری و تسویه</span><span class="ud-subtitle">بررسی هزینه‌ها و تسویه</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="fleet" aria-pressed="false" style="--ud-bg:rgba(8,145,178,.3);--ud-border:#38bdf8">
+          <span class="ud-icon" aria-hidden="true">🚚</span><span class="ud-copy"><span class="ud-name">ناوگان</span><span class="ud-subtitle">کاربران و خودروها</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="reports" aria-pressed="false" style="--ud-bg:rgba(180,83,9,.27);--ud-border:#f59e0b">
+          <span class="ud-icon" aria-hidden="true">📋</span><span class="ud-copy"><span class="ud-name">گزارش‌ها و خروجی</span><span class="ud-subtitle">گزارش و آرشیو سفر</span></span>
+        </button>
+        <button type="button" class="ud-card active" data-ud-card="company" aria-pressed="true" style="--ud-bg:rgba(37,99,235,.42);--ud-border:#60a5fa">
+          <span class="ud-icon" aria-hidden="true">🏢</span><span class="ud-copy"><span class="ud-name">سامانه شرکت</span><span class="ud-subtitle">مدیریت و دسترسی‌ها</span></span>
+        </button>
+        <button type="button" class="ud-card" data-ud-card="settings" aria-pressed="false" style="--ud-bg:rgba(126,34,206,.27);--ud-border:#c084fc">
+          <span class="ud-icon" aria-hidden="true">⚙️</span><span class="ud-copy"><span class="ud-name">تنظیمات</span><span class="ud-subtitle">نرخ ارز و پشتیبان‌گیری</span></span>
+        </button>
+      </div>
+      <div class="ud-current" role="status" aria-live="polite"><div><h2 id="udSectionTitle">سامانه شرکت</h2>
+        <p id="udSectionHint">ورود امن و مدیریت کاربران، سفرها و دسترسی‌ها.</p></div><span class="ud-info">همه بخش‌ها در یک پنجره</span></div>
+    </nav>
     <section class="tank-panel">
       <div class="tank-header">
         <span class="tank-title">⛽ وضعیت لحظه‌ای باک و تفکیک سهمیه سوخت</span>
@@ -1675,6 +1752,7 @@
     <script src="i18n.js" defer></script>
     <script src="app.js" defer></script>
     <script src="company.js" defer></script>
+    <script src="unified-dashboard.js" defer></script>
 
 </body>
 </html>
