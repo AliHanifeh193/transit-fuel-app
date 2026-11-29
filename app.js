@@ -216,6 +216,7 @@ function applyWorkspace(record) {
   editingTarget = null;
   clearPendingReceipt();
   populateFormFromState();
+  refreshFxRateProvenance();
   updateArchiveCountBadge();
   renderAll();
   renderUserFeedbacks();
@@ -760,6 +761,7 @@ function summarizeCurrencyMap(items) {
 }
 
 function renderAll() {
+  refreshFxRateProvenance();
   document.getElementById("tripDateDisplay").textContent = formatTripDate(state.tripDate);
   document.getElementById("tripCreatedAt").textContent = formatTimestamp(state.createdAt) || "ثبت نشده";
   const m = calculateMetrics();
@@ -1502,6 +1504,90 @@ const actions = Object.freeze(Object.assign(Object.create(null), {
   camera: () => document.getElementById("cameraReceiptInput").click()
 }));
 
+
+let pendingFxSuggestion = null;
+const fxInputIds = ["TRY","EUR","AZN"];
+function refreshFxRateProvenance() {
+  const status = document.getElementById("fxAppliedStatus");
+  if (!status) return;
+  const info = state.fxRateInfo;
+  status.textContent = info?.source === "Frankfurter reference rates (api.frankfurter.dev/v2)"
+    ? "نرخ پیشنهادی تأییدشده و ثبت‌شده در پیش‌نویس: " +
+      info.confirmedAt + " | تاریخ مرجع: " +
+      Object.entries(info.dates || {}).map(([k,v]) => k + " " + v).join("، ") +
+      " | مبنای دلار (دستی): " + info.usdAnchorToman + " تومان"
+    : "منبع نرخ فعلی: دستی یا پیش‌نویس قبلی (بدون تأیید آنلاین ثبت‌شده).";
+}
+document.getElementById("fxFetchButton")?.addEventListener("click", async () => {
+  const trigger = document.getElementById("fxFetchButton");
+  const apply = document.getElementById("fxApplyButton");
+  const msg = document.getElementById("fxOnlineStatus");
+  const preview = document.getElementById("fxOnlinePreview");
+  trigger.disabled = true;
+  apply.disabled = true;
+  preview.hidden = true;
+  pendingFxSuggestion = null;
+  try {
+    const usdAnchor = Number(document.getElementById("rateUSD").value);
+    if (!Number.isFinite(usdAnchor) || usdAnchor <= 0 || usdAnchor > 1e12)
+      throw Error("ابتدا نرخ معتبر دلار به تومان را وارد کنید.");
+    msg.textContent = "در حال دریافت نرخ مرجع؛ نرخ سفر تغییر نمی‌کند...";
+    const response = await fetch("./api/fx-reference", {cache:"no-store"});
+    if (!response.ok) throw Error("منبع نرخ آنلاین در دسترس نیست. نرخ‌های دستی بدون تغییر باقی می‌مانند.");
+    const quote = await response.json();
+    if (quote.base !== "USD" || !quote.rates || !quote.dates ||
+      fxInputIds.some(k => !Number.isFinite(quote.rates[k]) || quote.rates[k] <= 0))
+      throw Error("پاسخ نرخ آنلاین معتبر نیست.");
+    const suggested = Object.fromEntries(fxInputIds.map(k => [k, Math.round(usdAnchor / quote.rates[k])]));
+    if (Object.values(suggested).some(n => !Number.isFinite(n) || n <= 0))
+      throw Error("محاسبه نرخ پیشنهادی معتبر نیست.");
+    pendingFxSuggestion = {usdAnchor, suggested, quote};
+    const lines = fxInputIds.map(k =>
+      k + ": هر واحد " + suggested[k].toLocaleString("fa-IR") + " تومان (مرجع " + quote.dates[k] + ")");
+    preview.replaceChildren();
+    const title = document.createElement("strong");
+    title.textContent = "پیشنهاد آنلاین — هنوز در سفر اعمال نشده:";
+    const body = document.createElement("p");
+    body.style.whiteSpace = "pre-line";
+    body.textContent = lines.join("\n");
+    const warning = document.createElement("p");
+    warning.textContent = "این ارقام مشتق از نرخ مرجع بین‌المللی و نرخ دلار دستی هستند؛ ممکن است با نرخ واقعی خریدوفروش ایران و ترکیه تفاوت داشته باشند.";
+    preview.append(title, body, warning);
+    preview.hidden = false;
+    apply.disabled = false;
+    msg.textContent = "منبع: Frankfurter | مبنای دلار به تومان: دستی | فقط پس از تأیید اعمال می‌شود.";
+  } catch(error) {
+    msg.textContent = error.message || "دریافت نرخ آنلاین انجام نشد.";
+  } finally {trigger.disabled = false;}
+});
+document.getElementById("fxApplyButton")?.addEventListener("click", () => {
+  const msg = document.getElementById("fxOnlineStatus");
+  const btn = document.getElementById("fxApplyButton");
+  if (!pendingFxSuggestion) return;
+  const {usdAnchor, suggested, quote} = pendingFxSuggestion;
+  if (Number(document.getElementById("rateUSD").value) !== usdAnchor) {
+    msg.textContent = "نرخ دلار تغییر کرده است؛ پیشنهاد تازه دریافت کنید.";
+    pendingFxSuggestion = null;
+    btn.disabled = true;
+    return;
+  }
+  if (!window.confirm("نرخ‌های پیشنهادی لیر، یورو و مانات برای این پیش‌نویس اعمال شوند؟ نرخ تسویه‌های قبلی تغییر نمی‌کند.")) return;
+  for (const key of fxInputIds) document.getElementById("rate" + key).value = suggested[key];
+  readFormIntoState();
+  state.fxRateInfo = {
+    source: quote.source,
+    dates: {...quote.dates},
+    usdAnchorToman: usdAnchor,
+    confirmedAt: new Date().toISOString(),
+    confirmedRates: {...suggested}
+  };
+  persistCurrentState();
+  renderAll();
+  msg.textContent = "نرخ‌ها برای پیش‌نویس فعلی تأیید و ذخیره شدند؛ سفرهای قبلی تغییری نکرده‌اند.";
+  pendingFxSuggestion = null;
+  btn.disabled = true;
+});
+
 document.addEventListener("click", event => {
   const backdrop = event.target.dataset.backdrop;
   if (backdrop) {
@@ -1516,6 +1602,12 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("input", event => {
+  if (/^rate(TRY|USD|EUR|AZN)$/.test(event.target.id)) {
+    state.fxRateInfo = null;
+    pendingFxSuggestion = null;
+    document.getElementById("fxApplyButton").disabled = true;
+    refreshFxRateProvenance();
+  }
   if (event.target.dataset.input === "draft") handleInputChange();
   if (event.target.dataset.input === "archive") openArchiveModal();
 });
