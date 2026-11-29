@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تنظیم امن رمز مدیر | Transit Fuel</title>
+<style>
+:root{color-scheme:dark;font-family:Tahoma,system-ui,sans-serif}
+body{background:#101827;color:#edf2f9;min-height:100vh;display:grid;place-items:center;margin:0;padding:16px}
+main{box-sizing:border-box;width:min(470px,100%);padding:26px;border:1px solid #3a4960;border-radius:16px;background:#19253a}
+p{line-height:1.9}form{display:grid;gap:14px}label{display:grid;gap:7px}
+input{font:inherit;direction:ltr;padding:12px;background:#0b1424;color:white;border:1px solid #687c9a;border-radius:8px}
+button{font:inherit;padding:12px;background:#33b5dd;color:#04111a;font-weight:bold;border:0;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.55}#status{min-height:2em;color:#ffcf84}a{color:#80d9ff}
+</style></head><body><main>
+<h1>تنظیم اولیه رمز مدیر Transit Fuel</h1>
+<p>این صفحه فقط برای محیط آزمایشی محلی است. رمز را همین‌جا در مرورگر انتخاب کنید؛ هرگز آن را در PowerShell وارد نکنید.</p>
+<p>برای امنیت، این صفحه فقط با پیوند خصوصی یک‌بارمصرفی که در پنجره موتور نشان داده شده کار می‌کند و حداکثر ۱۰ دقیقه اعتبار دارد.</p>
+<form id="setup" autocomplete="off">
+<label>رمز جدید (حداقل ۱۲ نویسه انگلیسی، بدون فاصله)<input id="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" required></label>
+<label>تکرار رمز جدید<input id="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" required></label>
+<label><input id="show" type="checkbox"> نمایش رمزها روی این رایانه</label>
+<button type="submit">ثبت امن رمز مدیر</button>
+</form><p id="status" role="status" aria-live="polite"></p>
+<p><a href="/manager-login.html">رفتن به صفحه ورود مدیریت</a></p>
+</main><script src="/manager-setup.js" defer></script></body></html>
