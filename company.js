@@ -281,13 +281,20 @@
     const heading = element("h3", activeUser.name + " | " + roles[activeUser.role]);
     const toolbar = element("div", "");
     toolbar.className = "company-workspace-toolbar";
-    toolbar.append(heading, button("به‌روزرسانی", refresh),
-      button("خروج", async () => {
-        await api("logout", "POST");
-        activeUser = undefined;
-        status.textContent = "";
-        await refresh();
-      }));
+    const logoutButton = button("خروج از پنل", async () => {
+      if (!confirmLocalized("از حساب کاربری خارج شوید؟")) return;
+      await api("logout", "POST");
+      const previousRole = activeUser.role;
+      activeUser = undefined;
+      pendingChallenge = null;
+      status.textContent = "";
+      await refresh();
+      if (previousRole === "admin" || previousRole === "accounting") {
+        window.location.replace("./manager-login.html");
+      }
+    });
+    logoutButton.classList.add("company-logout-button");
+    toolbar.append(heading, button("به‌روزرسانی", refresh), logoutButton);
     workspace.replaceChildren(toolbar);
     const credentials = element("details", "");
     credentials.className = "company-password-details";
