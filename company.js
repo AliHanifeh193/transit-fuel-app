@@ -3,6 +3,7 @@
 (() => {
   const login = document.getElementById("companyLogin");
   const workspace = document.getElementById("companyWorkspace");
+  const headerLogout = document.getElementById("companyHeaderLogout");
   const driverForm = document.getElementById("driverPhoneLogin");
   const otpForm = document.getElementById("companyOtp");
   const otpHint = document.getElementById("otpHint");
@@ -256,7 +257,27 @@
     return section;
   }
 
+  async function logoutFromPanel() {
+    if (!activeUser || !confirmLocalized("از حساب کاربری خارج شوید؟")) return;
+    await api("logout", "POST");
+    const previousRole = activeUser.role;
+    activeUser = undefined;
+    pendingChallenge = null;
+    headerLogout.hidden = true;
+    status.textContent = "";
+    await refresh();
+    if (previousRole === "admin" || previousRole === "accounting") {
+      window.location.replace("./manager-login.html");
+    }
+  }
+  headerLogout.addEventListener("click", async () => {
+    headerLogout.disabled = true;
+    try { await logoutFromPanel(); } catch (error) { report(error); }
+    finally { headerLogout.disabled = false; }
+  });
+
   async function refresh() {
+    headerLogout.hidden = !activeUser;
     workspace.hidden = !activeUser;
     login.hidden = Boolean(activeUser) || Boolean(pendingChallenge);
     driverForm.hidden = Boolean(activeUser) || authMode !== "sms" || Boolean(pendingChallenge);
@@ -281,18 +302,7 @@
     const heading = element("h3", activeUser.name + " | " + roles[activeUser.role]);
     const toolbar = element("div", "");
     toolbar.className = "company-workspace-toolbar";
-    const logoutButton = button("خروج از پنل", async () => {
-      if (!confirmLocalized("از حساب کاربری خارج شوید؟")) return;
-      await api("logout", "POST");
-      const previousRole = activeUser.role;
-      activeUser = undefined;
-      pendingChallenge = null;
-      status.textContent = "";
-      await refresh();
-      if (previousRole === "admin" || previousRole === "accounting") {
-        window.location.replace("./manager-login.html");
-      }
-    });
+    const logoutButton = button("خروج از پنل", logoutFromPanel);
     logoutButton.classList.add("company-logout-button");
     toolbar.append(heading, button("به‌روزرسانی", refresh), logoutButton);
     workspace.replaceChildren(toolbar);
