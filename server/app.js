@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {isDeepStrictEqual} = require("node:util");
 const {randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash} = require("node:crypto");
-const {DatabaseSync} = require("node:sqlite");
+const {DatabaseSync,backup} = require("node:sqlite");
 const {normalizePhone,maskPhone,newChallenge,verifyCode,webhookSms} = require("./sms-auth");
 const {providerSms,assertSmsSettings} = require("./sms-providers");
 const {localPreviewEnabled} = require("./sandbox-preview");
@@ -15,6 +15,8 @@ const assets = new Map(Object.entries({
   "index.html": "text/html; charset=utf-8",
   "manager-login.html": "text/html; charset=utf-8",
   "manager-login.js": "text/javascript; charset=utf-8",
+  "manager-setup.html": "text/html; charset=utf-8",
+  "manager-setup.js": "text/javascript; charset=utf-8",
   "privacy.html": "text/html; charset=utf-8",
   "calculations.js": "text/javascript; charset=utf-8",
   "storage.js": "text/javascript; charset=utf-8",
@@ -204,6 +206,21 @@ async function getBody(req) {
 function createServer({filename, origin, secure = true, authMode = "password", sendSms = webhookSms}) {
   const sandboxOtpPreview=localPreviewEnabled({filename,origin,secure,env:process.env});
   const db = openDatabase(filename);
+  const browserSetupEnabled = process.env.TRANSIT_BROWSER_ADMIN_SETUP === "1"
+    && process.env.TRANSIT_SMS_ENV === "sandbox"
+    && process.env.TRANSIT_HOST === "127.0.0.1"
+    && process.env.TRANSIT_PORT === "8112"
+    && origin === "http://localhost:8112"
+    && secure === false
+    && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase();
+  const setupSecret = browserSetupEnabled ? randomBytes(32).toString("hex") : null;
+  const setupDeadline = Date.now()+10*60*1000;
+  let setupUsed = false;
+  let setupBusy = false;
+  if (browserSetupEnabled) {
+    console.log("LOCAL_BROWSER_ADMIN_SETUP_URL: "+origin+"/manager-setup.html#token="+setupSecret);
+    console.log("LOCAL_BROWSER_ADMIN_SETUP_PRIVATE: YES; link valid 10 minutes, once only");
+  }
   // Diagnostic only on the isolated local sandbox. An opaque tag confirms
   // whether the server and standalone checker loaded the same credential record.
   if (process.env.TRANSIT_LOGIN_DIAGNOSTICS === "1"
@@ -274,6 +291,40 @@ function createServer({filename, origin, secure = true, authMode = "password", s
     if (method === "GET" && route === "/api/health") {
       db.prepare("SELECT 1").get();
       return {status: "ok", version: "1.0.0", authMode};
+    }
+    if (method === "POST" && route === "/api/local-admin-setup") {
+      requireCondition(browserSetupEnabled && !setupUsed && !setupBusy && Date.now() < setupDeadline, 404, "not_found");
+      const body = await getBody(req);
+      const supplied = body.token;
+      requireCondition(typeof supplied === "string" && /^[a-f0-9]{64}$/.test(supplied)
+        && timingSafeEqual(Buffer.from(supplied,"hex"),Buffer.from(setupSecret,"hex")), 403, "invalid_setup_token");
+      const password = body.password;
+      requireCondition(typeof password === "string" && password.length >= 12 && password.length <= 128
+        && /^[\x21-\x7e]+$/.test(password) && password === body.confirm, 400, "invalid_setup_password");
+      requireCondition(db.prepare("SELECT 1 FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get(),404,"not_found");
+      setupBusy = true;
+      try {
+        const backupDir = path.resolve("I:\\TransitFuel-SMS-Test\\backups");
+        fs.mkdirSync(backupDir,{recursive:true});
+        const dest=path.join(backupDir,"transit-admin-before-browser-setup-"+new Date().toISOString().replace(/[:.]/g,"-")+"-"+randomBytes(4).toString("hex")+".sqlite");
+        await backup(db,dest);
+        const check = new DatabaseSync(dest,{readOnly:true});
+        try {requireCondition(check.prepare("PRAGMA integrity_check").get().integrity_check === "ok",500,"backup_invalid");}
+        finally {check.close();}
+        const salt=randomBytes(16).toString("hex");
+        const newCredential=salt+":"+credential(password,salt).toString("hex");
+        atomic(db,()=>{
+          const admin=db.prepare("SELECT id FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get();
+          requireCondition(admin,404,"not_found");
+          db.prepare("UPDATE users SET credential=? WHERE id=?").run(newCredential,admin.id);
+          db.prepare("DELETE FROM sessions WHERE user_id=?").run(admin.id);
+          db.prepare("DELETE FROM otp_challenges WHERE user_id=?").run(admin.id);
+          audit(db,admin.id,admin.id,"sandbox_browser_password_set");
+        });
+        setupUsed = true;
+        console.log("LOCAL_BROWSER_ADMIN_SETUP: PASS; BACKUP: "+dest);
+        return {ok:true};
+      } finally {setupBusy = false;}
     }
     if (method === "POST" && route === "/api/login") {
       const now = Date.now();
@@ -545,6 +596,9 @@ function createServer({filename, origin, secure = true, authMode = "password", s
       }
       const file = route === "/" ? "index.html" : route.slice(1);
       requireCondition(["GET", "HEAD"].includes(req.method) && assets.has(file), 404, "not_found");
+      if (file === "manager-setup.html" || file === "manager-setup.js") {
+        requireCondition(browserSetupEnabled && !setupUsed && Date.now() < setupDeadline,404,"not_found");
+      }
       res.setHeader("Content-Type", assets.get(file));
       res.setHeader("Cache-Control", "no-cache");
       res.end(req.method === "HEAD" ? undefined : fs.readFileSync(path.join(root, file)));
