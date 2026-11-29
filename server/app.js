@@ -154,6 +154,23 @@ function validatedTrip(data) {
     requireCondition(validAmount(data.rates?.[currency]) && data.rates[currency] > 0, 400, "invalid_rate");
     clean.rates[currency] = data.rates[currency];
   }
+  if (data.fxRateInfo != null) {
+    const info = data.fxRateInfo;
+    const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+    requireCondition(info && typeof info === "object" && !Array.isArray(info)
+      && info.source === "Frankfurter reference rates (api.frankfurter.dev/v2)"
+      && typeof info.confirmedAt === "string" && Number.isFinite(Date.parse(info.confirmedAt))
+      && typeof info.usdAnchorToman === "number" && info.usdAnchorToman === clean.rates.USD
+      && info.dates && info.confirmedRates
+      && ["TRY","EUR","AZN"].every(key => validDate(info.dates[key])
+        && typeof info.confirmedRates[key] === "number"
+        && info.confirmedRates[key] === clean.rates[key]), 400, "invalid_fx_provenance");
+    clean.fxRateInfo = {
+      source: info.source, confirmedAt: info.confirmedAt, usdAnchorToman: info.usdAnchorToman,
+      dates: Object.fromEntries(["TRY","EUR","AZN"].map(key => [key,info.dates[key]])),
+      confirmedRates: Object.fromEntries(["TRY","EUR","AZN"].map(key => [key,info.confirmedRates[key]]))
+    };
+  }
   for (const kind of ["borderFuelItems", "tripExpenses"]) {
     requireCondition(Array.isArray(data[kind]) && data[kind].length <= 250, 400, "invalid_items");
     clean[kind] = data[kind].map(item => {
