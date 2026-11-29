@@ -72,11 +72,13 @@ async function sendViaSmsIrBulk(phone, code, {env=process.env, fetchFn=fetch} = 
   const response = await withTimeout(fetchFn, "https://api.sms.ir/v1/send/bulk", {
     method: "POST",
     headers: {"Content-Type":"application/json","Accept":"application/json","X-API-KEY":apiKey},
-    body: JSON.stringify({lineNumber:line, messageText:text, mobiles:[phone.slice(3)]})
+    body: JSON.stringify({lineNumber:Number(line), messageText:text, mobiles:["0" + phone.slice(3)]})
   });
   if (!response.ok) throw Error("smsir_http_error");
   const result = await response.json();
-  if (Number(result?.status) !== 1 || !result?.data?.packId) throw Error("smsir_delivery_not_accepted");
+  if (Number(result?.status) !== 1 || !result?.data?.packId
+    || !Array.isArray(result.data.messageIds) || !Number.isSafeInteger(result.data.messageIds[0])
+    || result.data.messageIds[0] <= 0) throw Error("smsir_delivery_not_accepted");
 }
 
 async function sendViaTurkeyGateway(phone, code, {env=process.env, fetchFn=fetch} = {}) {
