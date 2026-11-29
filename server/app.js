@@ -629,7 +629,13 @@ function createServer({filename, origin, secure = true, authMode = "password", s
           if (body.action === "reject") db.prepare("DELETE FROM trip_settlements WHERE trip_id=?").run(id);
           db.prepare("UPDATE trips SET status=?,revision=?,updated=?,note=? WHERE id=?")
             .run(transition[1],revision,now,note,id);
-          audit(db,user.id,id,transition[1],revision,note,now);
+          // Preserve the reviewed financial adjustment values in immutable audit history.
+          // The active settlement proposal can be discarded on rejection, but its
+          // historical review event must remain available for accounting inspection.
+          const auditNote = body.action === "review"
+            ? ("پیشنهاد مالی " + JSON.stringify(settlementInput) + (note ? " | " + note : "")).slice(0,1000)
+            : note;
+          audit(db,user.id,id,transition[1],revision,auditNote,now);
           return visibleTrip(db, db.prepare("SELECT * FROM trips WHERE id=?").get(id),user.role);
         });
       }
