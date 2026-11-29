@@ -362,7 +362,7 @@ function updateApprovalAndPayoutBanner(metrics) {
   if (banner) {
     const formattedNet = typeof formatToman === "function" ? formatToman(netToman) : String(Math.round(netToman)) + " تومان";
     banner.innerHTML =
-      "<strong>خالص دریافتی سفر شماره " + escapeHtml(tripNo) + ":</strong> " +
+      " <strong>مانده محاسباتی اولیه سفر شماره " + escapeHtml(tripNo) + " (غیرقطعی):</strong> " +
       "<span style='color:#34d399; font-weight:800;'>" + formattedNet + "</span>" +
       " — وضعیت: <strong>" + escapeHtml(status) + "</strong>" +
       escapeHtml(approver + appDate + note);
