@@ -1149,6 +1149,7 @@
       <button type="button" class="section-nav-btn" data-sec-btn="feedback" data-action="section">💬 انتقادات و پیشنهادات</button>
     </div>
 
+    <p id="numericEntryWarning" role="alert" hidden style="margin:10px 0;padding:9px 12px;color:#fecaca;border:1px solid #ef4444;border-radius:8px">عدد واردشده نامعتبر است؛ از ارقام فارسی، انگلیسی یا عربی و واحدهای شناخته‌شده استفاده کنید.</p>
     <section class="section-card" data-app-section="fuel">
       <div class="section-head">
         <h2 class="section-title">۱. مشخصات سفر، مسافت‌ها و ضرایب مصرف سوخت</h2>
@@ -1183,27 +1184,27 @@
       <div class="grid-3" style="margin-top: 12px;">
         <div class="field-group">
           <label class="field-label" for="initialFuel">کل گازوئیل موجود در باک (لیتر)</label>
-          <input id="initialFuel" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+          <input id="initialFuel" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <div class="field-hint">موجودی کل گازوئیل داخل باک در ابتدای حرکت.</div>
         </div>
         <div class="field-group">
           <label class="field-label" for="companyQuota">سهمیه سوخت شرکت برای کل مسیر (لیتر)</label>
-          <input id="companyQuota" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+          <input id="companyQuota" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <div class="field-hint">سهمیه مصوب شرکت برای کل مسیر رفت و برگشت.</div>
         </div>
         <div class="field-group">
           <label class="field-label" for="extraOutboundFuel">سوخت اضافی مسیر رفت (لیتر)</label>
-          <input id="extraOutboundFuel" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+          <input id="extraOutboundFuel" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <div class="field-hint">سوخت اضافی خریداری‌شده در مسیر رفت.</div>
         </div>
         <div class="field-group">
           <label class="field-label" for="extraReturnFuel">سوخت اضافی مسیر برگشت (لیتر)</label>
-          <input id="extraReturnFuel" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+          <input id="extraReturnFuel" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <div class="field-hint">سوخت اضافی خریداری‌شده در مسیر برگشت.</div>
         </div>
         <div class="field-group">
           <label class="field-label" for="fuelSellPriceTry">نرخ فروش هر لیتر سوخت (لیر)</label>
-          <input id="fuelSellPriceTry" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+          <input id="fuelSellPriceTry" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <div class="field-hint">نرخ هر لیتر سوخت به لیر برای تسویه و ارزش‌گذاری.</div>
         </div>
       </div>
@@ -1216,17 +1217,17 @@
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="outboundKm">مسافت رفت (کیلومتر)</label>
-            <input id="outboundKm" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="outboundKm" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
             <div class="field-hint">مسافت طی‌شده در مسیر رفت (کیلومتر).</div>
           </div>
           <div class="field-group">
             <label class="field-label" for="outboundWeight">وزن بار رفت (تن)</label>
-            <input id="outboundWeight" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="outboundWeight" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
             <div class="field-hint">تناژ بار حمل‌شده در مسیر رفت.</div>
           </div>
           <div class="field-group">
             <label class="field-label" for="outboundRate">ضریب مصرف رفت (لیتر / ۱۰۰ کم)</label>
-            <input id="outboundRate" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="outboundRate" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
             <div class="field-hint">مصرف استاندارد در هر ۱۰۰ کیلومتر مسیر رفت.</div>
           </div>
         </div>
@@ -1240,17 +1241,17 @@
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="returnKm">مسافت برگشت (کیلومتر)</label>
-            <input id="returnKm" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="returnKm" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
             <div class="field-hint">مسافت طی‌شده در مسیر برگشت (کیلومتر).</div>
           </div>
           <div class="field-group">
             <label class="field-label" for="returnWeight">وزن بار برگشت (تن)</label>
-            <input id="returnWeight" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="returnWeight" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
             <div class="field-hint">تناژ بار یا وضعیت خالی/پر در مسیر برگشت.</div>
           </div>
           <div class="field-group">
             <label class="field-label" for="returnRate">ضریب مصرف برگشت (لیتر / ۱۰۰ کم)</label>
-            <input id="returnRate" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="returnRate" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           </div>
         </div>
       </div>
@@ -1263,15 +1264,15 @@
         <div class="grid-3">
           <div class="field-group">
             <label class="field-label" for="emptyKm">مسافت خالی جهت بارگیری (کیلومتر)</label>
-            <input id="emptyKm" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="emptyKm" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           </div>
           <div class="field-group">
             <label class="field-label" for="emptyRate">ضریب مصرف خالی (لیتر / ۱۰۰ کم)</label>
-            <input id="emptyRate" type="number" min="0" max="1000000000000" step="0.1" class="input-control input-ltr" data-input="draft" />
+            <input id="emptyRate" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           </div>
           <div class="field-group">
             <label class="field-label" for="idleFuel">مصرف کارکرد درجا / آمپر (لیتر)</label>
-            <input id="idleFuel" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" data-input="draft" />
+            <input id="idleFuel" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           </div>
         </div>
       </div>
@@ -1285,22 +1286,22 @@
       <div class="grid-5">
         <div class="field-group">
           <label class="field-label" for="rateTRY">هر ۱ لیر (TRY)</label>
-          <input id="rateTRY" type="number" min="0" max="1000000000000" step="1" class="input-control input-ltr" data-input="draft" />
+          <input id="rateTRY" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <span class="field-hint">تومان</span>
         </div>
         <div class="field-group">
           <label class="field-label" for="rateUSD">هر ۱ دلار (USD)</label>
-          <input id="rateUSD" type="number" min="0" max="1000000000000" step="1" class="input-control input-ltr" data-input="draft" />
+          <input id="rateUSD" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <span class="field-hint">تومان</span>
         </div>
         <div class="field-group">
           <label class="field-label" for="rateEUR">هر ۱ یورو (EUR)</label>
-          <input id="rateEUR" type="number" min="0" max="1000000000000" step="1" class="input-control input-ltr" data-input="draft" />
+          <input id="rateEUR" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <span class="field-hint">تومان</span>
         </div>
         <div class="field-group">
           <label class="field-label" for="rateAZN">هر ۱ مانات (AZN)</label>
-          <input id="rateAZN" type="number" min="0" max="1000000000000" step="1" class="input-control input-ltr" data-input="draft" />
+          <input id="rateAZN" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" data-input="draft" />
           <span class="field-hint">تومان</span>
         </div>
         <div class="field-group">
@@ -1336,7 +1337,7 @@
         </div>
 
         <div class="kpi-card" style="--kpi-accent: #38bdf8;">
-          <div class="kpi-label">اضافه‌سوخت شرکت (قابل فروش برای تسویه)</div>
+          <div id="kpiCompanyQuotaLabel" class="kpi-label">مازاد سهمیه شرکت (قابل فروش در تسویه)</div>
           <div id="kpiCompanySurplus" class="kpi-main">۲۶۸.۸۰ لیتر</div>
           <div id="kpiCompanyValue" class="kpi-sub">۱۴,۷۸۴ لیر | ۷۸,۳۵۵,۲۰۰ تومان</div>
         </div>
@@ -1385,7 +1386,7 @@
       <div class="grid-3" style="margin-top: 12px;">
         <div class="field-group">
           <label class="field-label" for="bfAmount">مبلغ پرداختی</label>
-          <input id="bfAmount" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" placeholder="0" />
+          <input id="bfAmount" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" placeholder="0" />
         </div>
         <div class="field-group">
           <label class="field-label" for="bfCurrency">واحد ارز</label>
@@ -1399,7 +1400,7 @@
         </div>
         <div class="field-group">
           <label class="field-label" for="bfLiters">مقدار سوخت / لیتر (اختیاری)</label>
-          <input id="bfLiters" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" placeholder="0" />
+          <input id="bfLiters" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" placeholder="0" />
         </div>
       </div>
 
@@ -1460,7 +1461,7 @@
       <div class="grid-2" style="margin-top: 12px;">
         <div class="field-group">
           <label class="field-label" for="expAmount">مبلغ هزینه</label>
-          <input id="expAmount" type="number" min="0" max="1000000000000" step="0.01" class="input-control input-ltr" placeholder="0" />
+          <input id="expAmount" type="text" inputmode="decimal" autocomplete="off" class="input-control input-ltr" data-numeric="true" placeholder="0" />
           <div class="field-hint">مبلغ را بر اساس ارز انتخاب‌شده همان هزینه وارد کنید.</div>
         </div>
         <div class="field-group">
