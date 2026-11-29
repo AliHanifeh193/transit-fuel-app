@@ -1,0 +1,19 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const {readFileSync}=require("node:fs");
+const {join}=require("node:path");
+const root=join(__dirname,"..");
+test("each company role has its own focused dashboard sections",()=>{
+ const client=readFileSync(join(root,"company.js"),"utf8");
+ const html=readFileSync(join(root,"index.html"),"utf8");
+ assert.match(client,/role === "admin"\s*\? \[\["users","👥 کاربران و ناوگان"/);
+ assert.match(client,/role === "accounting"\s*\? \[\["trips","💳 بررسی و تسویه"/);
+ assert.match(client,/: \[\["send","🚛 ارسال سفر"/);
+ assert.match(client,/body\.classList\.toggle\("company-focused"/);
+ assert.match(client,/companyPanel\.nextElementSibling !== tankPanel/);
+ assert.match(client,/panel\.hidden = name !== key/);
+ assert.match(html,/body\.company-focused \.container > :not\(\.top-header\):not\(#companyPanel\)/);
+ assert.match(html,/\.company-role-panel\[hidden\]/);
+ assert.match(client,/button\("خروج از پنل", logoutFromPanel\)/);
+});
