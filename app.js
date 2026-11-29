@@ -1506,86 +1506,61 @@ const actions = Object.freeze(Object.assign(Object.create(null), {
 
 
 let pendingFxSuggestion = null;
-const fxInputIds = ["TRY","EUR","AZN"];
+const fxInputIds = ["USD","TRY","EUR","AZN"];
 function refreshFxRateProvenance() {
-  const status = document.getElementById("fxAppliedStatus");
-  if (!status) return;
-  const info = state.fxRateInfo;
-  status.textContent = info?.source === "Frankfurter reference rates (api.frankfurter.dev/v2)"
-    ? "نرخ پیشنهادی تأییدشده و ثبت‌شده در پیش‌نویس: " +
-      info.confirmedAt + " | تاریخ مرجع: " +
-      Object.entries(info.dates || {}).map(([k,v]) => k + " " + v).join("، ") +
-      " | مبنای دلار (دستی): " + info.usdAnchorToman + " تومان"
+  const status=document.getElementById("fxAppliedStatus");
+  if(!status)return;
+  const info=state.fxRateInfo;
+  status.textContent=info?.source === "NerkhAra Tehran free market"
+    ? "نرخ تأییدشده بازار آزاد | منبع: نرخ‌آرا (nerkhara.com) | تأیید: " +
+      info.confirmedAt + " | آخرین داده: " + Object.values(info.updated || {}).join("، ")
     : "منبع نرخ فعلی: دستی یا پیش‌نویس قبلی (بدون تأیید آنلاین ثبت‌شده).";
 }
-document.getElementById("fxFetchButton")?.addEventListener("click", async () => {
-  const trigger = document.getElementById("fxFetchButton");
-  const apply = document.getElementById("fxApplyButton");
-  const msg = document.getElementById("fxOnlineStatus");
-  const preview = document.getElementById("fxOnlinePreview");
-  trigger.disabled = true;
-  apply.disabled = true;
-  preview.hidden = true;
-  pendingFxSuggestion = null;
+document.getElementById("fxFetchButton")?.addEventListener("click", async()=>{
+  const trigger=document.getElementById("fxFetchButton");
+  const apply=document.getElementById("fxApplyButton");
+  const msg=document.getElementById("fxOnlineStatus");
+  const preview=document.getElementById("fxOnlinePreview");
+  trigger.disabled=true;apply.disabled=true;preview.hidden=true;pendingFxSuggestion=null;
   try {
-    const usdAnchor = Number(document.getElementById("rateUSD").value);
-    if (!Number.isFinite(usdAnchor) || usdAnchor <= 0 || usdAnchor > 1e12)
-      throw Error("ابتدا نرخ معتبر دلار به تومان را وارد کنید.");
-    msg.textContent = "در حال دریافت نرخ مرجع؛ نرخ سفر تغییر نمی‌کند...";
-    const response = await fetch("./api/fx-reference", {cache:"no-store"});
-    if (!response.ok) throw Error("منبع نرخ آنلاین در دسترس نیست. نرخ‌های دستی بدون تغییر باقی می‌مانند.");
-    const quote = await response.json();
-    if (quote.base !== "USD" || !quote.rates || !quote.dates ||
-      fxInputIds.some(k => !Number.isFinite(quote.rates[k]) || quote.rates[k] <= 0))
-      throw Error("پاسخ نرخ آنلاین معتبر نیست.");
-    const suggested = Object.fromEntries(fxInputIds.map(k => [k, Math.round(usdAnchor / quote.rates[k])]));
-    if (Object.values(suggested).some(n => !Number.isFinite(n) || n <= 0))
-      throw Error("محاسبه نرخ پیشنهادی معتبر نیست.");
-    pendingFxSuggestion = {usdAnchor, suggested, quote};
-    const lines = fxInputIds.map(k =>
-      k + ": هر واحد " + suggested[k].toLocaleString("fa-IR") + " تومان (مرجع " + quote.dates[k] + ")");
+    msg.textContent="در حال دریافت نرخ روز بازار آزاد ایران؛ هیچ نرخی اعمال نمی‌شود...";
+    const response=await fetch("./api/fx-reference",{cache:"no-store"});
+    if(!response.ok)throw Error("نرخ معتبر و تازه در دسترس نیست. نرخ‌های دستی بدون تغییر باقی می‌مانند.");
+    const quote=await response.json();
+    if(quote.base!=="IRT"||quote.unit!=="IRT"||quote.source!=="NerkhAra Tehran free market"
+       ||!quote.rates||!quote.updated||fxInputIds.some(k=>
+       !Number.isFinite(quote.rates[k])||quote.rates[k]<=0||typeof quote.updated[k]!=="string"))
+       throw Error("پاسخ نرخ بازار آزاد معتبر نیست.");
+    pendingFxSuggestion={suggested:Object.fromEntries(fxInputIds.map(k=>[k,quote.rates[k]])),quote};
+    const names={USD:"دلار",TRY:"لیر",EUR:"یورو",AZN:"مانات"};
+    const lines=fxInputIds.map(k=>names[k]+": "+quote.rates[k].toLocaleString("fa-IR")+
+      " تومان | آخرین نرخ: "+quote.updated[k]);
     preview.replaceChildren();
-    const title = document.createElement("strong");
-    title.textContent = "پیشنهاد آنلاین — هنوز در سفر اعمال نشده:";
-    const body = document.createElement("p");
-    body.style.whiteSpace = "pre-line";
-    body.textContent = lines.join("\n");
-    const warning = document.createElement("p");
-    warning.textContent = "این ارقام مشتق از نرخ مرجع بین‌المللی و نرخ دلار دستی هستند؛ ممکن است با نرخ واقعی خریدوفروش ایران و ترکیه تفاوت داشته باشند.";
-    preview.append(title, body, warning);
-    preview.hidden = false;
-    apply.disabled = false;
-    msg.textContent = "منبع: Frankfurter | مبنای دلار به تومان: دستی | فقط پس از تأیید اعمال می‌شود.";
-  } catch(error) {
-    msg.textContent = error.message || "دریافت نرخ آنلاین انجام نشد.";
-  } finally {trigger.disabled = false;}
+    const title=document.createElement("strong");
+    title.textContent="نرخ‌های پیشنهادی بازار آزاد — هنوز اعمال نشده:";
+    const body=document.createElement("p");body.style.whiteSpace="pre-line";body.textContent=lines.join("\n");
+    const source=document.createElement("p");
+    source.textContent="منبع: نرخ‌آرا — nerkhara.com | نرخ تقریبی بازار آزاد، نه تعهد خرید یا فروش.";
+    preview.append(title,body,source);preview.hidden=false;
+    apply.disabled=false;
+    msg.textContent="برای استفاده در پیش‌نویس، نرخ‌ها را بررسی و دکمه تأیید را بزنید.";
+  }catch(error){msg.textContent=error.message||"دریافت نرخ انجام نشد.";}
+  finally{trigger.disabled=false;}
 });
-document.getElementById("fxApplyButton")?.addEventListener("click", () => {
-  const msg = document.getElementById("fxOnlineStatus");
-  const btn = document.getElementById("fxApplyButton");
-  if (!pendingFxSuggestion) return;
-  const {usdAnchor, suggested, quote} = pendingFxSuggestion;
-  if (Number(document.getElementById("rateUSD").value) !== usdAnchor) {
-    msg.textContent = "نرخ دلار تغییر کرده است؛ پیشنهاد تازه دریافت کنید.";
-    pendingFxSuggestion = null;
-    btn.disabled = true;
-    return;
-  }
-  if (!window.confirm("نرخ‌های پیشنهادی لیر، یورو و مانات برای این پیش‌نویس اعمال شوند؟ نرخ تسویه‌های قبلی تغییر نمی‌کند.")) return;
-  for (const key of fxInputIds) document.getElementById("rate" + key).value = suggested[key];
+document.getElementById("fxApplyButton")?.addEventListener("click",()=>{
+  const btn=document.getElementById("fxApplyButton"),msg=document.getElementById("fxOnlineStatus");
+  if(!pendingFxSuggestion)return;
+  const {suggested,quote}=pendingFxSuggestion;
+  if(!window.confirm("چهار نرخ پیشنهادی بازار آزاد در پیش‌نویس فعلی اعمال شوند؟ تسویه‌های قبلی تغییر نمی‌کنند."))return;
+  for(const key of fxInputIds)document.getElementById("rate"+key).value=suggested[key];
   readFormIntoState();
-  state.fxRateInfo = {
-    source: quote.source,
-    dates: {...quote.dates},
-    usdAnchorToman: usdAnchor,
-    confirmedAt: new Date().toISOString(),
-    confirmedRates: {...suggested}
+  state.fxRateInfo={
+    source:quote.source,dates:{...quote.dates},updated:{...quote.updated},
+    confirmedAt:new Date().toISOString(),confirmedRates:{...suggested}
   };
-  persistCurrentState();
-  renderAll();
-  msg.textContent = "نرخ‌ها برای پیش‌نویس فعلی تأیید و ذخیره شدند؛ سفرهای قبلی تغییری نکرده‌اند.";
-  pendingFxSuggestion = null;
-  btn.disabled = true;
+  persistCurrentState();renderAll();
+  msg.textContent="نرخ‌های بازار آزاد در پیش‌نویس تأیید شدند؛ سوابق قبلی تغییری نکردند.";
+  pendingFxSuggestion=null;btn.disabled=true;
 });
 
 document.addEventListener("click", event => {
