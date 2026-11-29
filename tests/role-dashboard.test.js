@@ -34,3 +34,10 @@ test("initial HTML defaults to compact guest entry before JavaScript storage ini
  assert.match(html,/<body class="company-guest">/);
  assert.match(html,/body\.company-guest:not\(\.company-guest-calculator\) \.container/);
 });
+
+test("legacy page sections outside container stay hidden in guest and staff dashboards",()=>{
+ const html=readFileSync(join(root,"index.html"),"utf8");
+ assert.match(html,/body\\.company-guest:not\\(\\.company-guest-calculator\\) > \\[data-app-section\\]/);
+ assert.match(html,/body\\.company-focused > \\[data-app-section\\]/);
+ assert.match(html,/body\\.company-guest:not\\(\\.company-guest-calculator\\) > \\.bottom-bar/);
+});
