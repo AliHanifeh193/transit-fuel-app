@@ -37,7 +37,7 @@ test("initial HTML defaults to compact guest entry before JavaScript storage ini
 
 test("legacy page sections outside container stay hidden in guest and staff dashboards",()=>{
  const html=readFileSync(join(root,"index.html"),"utf8");
- assert.match(html,/body\\.company-guest:not\\(\\.company-guest-calculator\\) > \\[data-app-section\\]/);
- assert.match(html,/body\\.company-focused > \\[data-app-section\\]/);
- assert.match(html,/body\\.company-guest:not\\(\\.company-guest-calculator\\) > \\.bottom-bar/);
+ assert.ok(html.includes("body.company-guest:not(.company-guest-calculator) > [data-app-section]"));
+ assert.ok(html.includes("body.company-focused > [data-app-section]"));
+ assert.ok(html.includes("body.company-guest:not(.company-guest-calculator) > .bottom-bar"));
 });
