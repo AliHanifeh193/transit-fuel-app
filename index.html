@@ -768,6 +768,15 @@
     #companyGuestActions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
     #companyGuestActions[hidden] {display:none!important}
     #companyGuestCalculator {padding:10px 16px}
+    /* Some legacy approval, feedback and export blocks sit outside .container.
+       Hide them as well until the guest explicitly opens the calculator.
+       The same applies to authenticated staff dashboards. */
+    body.company-guest:not(.company-guest-calculator) > [data-app-section],
+    body.company-guest:not(.company-guest-calculator) > .bottom-bar,
+    body.company-focused > [data-app-section],
+    body.company-focused > .bottom-bar {
+      display:none!important;
+    }
     /* Role-focused dashboards: managers and accountants see only their workspace. */
     body.company-focused .container > :not(.top-header):not(#companyPanel) {
       display:none!important;
