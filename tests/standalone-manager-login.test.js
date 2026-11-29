@@ -49,3 +49,12 @@ test("local login diagnostics remain opt-in and sandbox-restricted without secre
  assert.match(server,/passwordLength: password.length/);
  assert.match(server,/passwordMatch: Boolean\(match\)/);
 });
+
+test("local diagnostic compares received password without logging the secret",()=>{
+ const server=fs.readFileSync(path.join(root,"server","app.js"),"utf8");
+ assert.match(server,/TRANSIT_LOGIN_DIAG_NONCE/);
+ assert.match(server,/samePasswordAsBrowser = check === expectedCheck/);
+ assert.match(server,/new DatabaseSync\(filename, \{readOnly: true\}\)/);
+ assert.match(server,/freshDatabasePasswordMatch/);
+ assert.doesNotThrow(()=>new (require("node:vm").Script)(server));
+});
