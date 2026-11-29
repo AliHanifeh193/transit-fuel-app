@@ -977,6 +977,9 @@
 
 <style id="unifiedDashboardStyle">
   body.ud-shell .container {max-width:1160px}
+  body.ud-shell .container > #numericEntryWarning:not([hidden]) {display:block!important}
+  body.ud-shell [data-numeric="true"][aria-invalid="true"] {border:2px solid #ef4444!important;box-shadow:0 0 0 1px rgba(239,68,68,.3)}
+
   body.ud-shell .container > :not(.top-header):not(#unifiedDashboardNav):not(.ud-visible),
   body.ud-shell > #bottomFeedbackAndApprovalSection:not(.ud-visible),
   body.ud-shell > .bottom-bar:not(.ud-visible) {display:none!important}
