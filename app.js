@@ -709,7 +709,26 @@ function populateFormFromState() {
   document.getElementById("rateAZN").value = state.rates.AZN;
 }
 
+function validateNumericEntryFields(fields = document.querySelectorAll('[data-numeric="true"][data-input="draft"]')) {
+  const warning = document.getElementById("numericEntryWarning");
+  const invalid = Array.from(fields).find(el => !Number.isFinite(TransitCalc.parseNumber(el.value)));
+  if (warning) {
+    warning.hidden = !invalid;
+    if (invalid) {
+      const caption = document.querySelector('label[for="' + invalid.id + '"]')?.textContent || invalid.id;
+      warning.textContent = "مقدار «" + caption.trim() + "» عدد معتبری نیست. ارقام فارسی/عربی/انگلیسی، جداکننده هزارگان و واحدهای متداول قابل قبول‌اند.";
+    }
+  }
+  if (invalid) {
+    invalid.setAttribute("aria-invalid","true");
+    return false;
+  }
+  document.querySelectorAll('[data-numeric="true"][aria-invalid="true"]').forEach(el => el.removeAttribute("aria-invalid"));
+  return true;
+}
+
 function readFormIntoState() {
+  if (!validateNumericEntryFields()) return false;
   state.tripTitle = document.getElementById("tripTitle").value.trim() || "سفر بدون عنوان";
   state.plateNo = document.getElementById("plateNo").value.trim();
   state.tripDate = document.getElementById("tripDate").value;
@@ -734,6 +753,7 @@ function readFormIntoState() {
   state.rates.EUR = TransitCalc.amount(document.getElementById("rateEUR").value);
   state.rates.AZN = TransitCalc.amount(document.getElementById("rateAZN").value);
   state.rates.IRT = 1;
+  return true;
 }
 
 function persistCurrentState() {
@@ -772,7 +792,12 @@ function renderAll() {
   document.getElementById("kpiConsumedBreakdown").textContent =
     `رفت ${formatNum(m.outboundFuel, 1)} + خالی ${formatNum(m.emptyFuel, 1)} + درجا ${formatNum(m.idleFuel, 1)} + برگشت ${formatNum(m.returnFuel, 1)}`;
 
-  document.getElementById("kpiCompanySurplus").textContent = formatNum(m.companySurplus, 2) + " لیتر";
+  const companyShortfall = m.companySurplus < 0;
+  document.getElementById("kpiCompanyQuotaLabel").textContent = companyShortfall
+    ? "کسری مصرف نسبت به سهمیه شرکت (غیرقابل فروش)"
+    : "مازاد سهمیه شرکت (قابل فروش برای تسویه)";
+  document.getElementById("kpiCompanySurplus").textContent =
+    (companyShortfall ? "کسری " : "مازاد ") + formatNum(Math.abs(m.companySurplus), 2) + " لیتر";
   document.getElementById("kpiCompanyValue").textContent =
     `${formatNum(m.companyValueTry, 0)} لیر | ${formatToman(m.companyValueToman)}`;
 
@@ -817,7 +842,7 @@ function renderAll() {
 
 function handleInputChange() {
   if (!storageReady || workspaceBusy) return;
-  readFormIntoState();
+  if (!readFormIntoState()) return;
   persistCurrentState();
   renderAll();
 }
@@ -1109,7 +1134,7 @@ function emptyDraft() {
 let workspaceBusy = false;
 async function saveCurrentTripToArchive() {
   if (!storageReady || workspaceBusy) return;
-  readFormIntoState();
+  if (!readFormIntoState()) { showToast("ابتدا مقدار عددی نامعتبر را اصلاح کنید"); return; }
   const m = calculateMetrics();
   const bfTotalToman = state.borderFuelItems.reduce((s, x) => s + convertToToman(x.amount, x.currency), 0);
   const expTotalToman = state.tripExpenses.reduce((s, x) => s + convertToToman(x.amount, x.currency), 0);
@@ -1583,11 +1608,19 @@ document.addEventListener("input", event => {
     document.getElementById("fxApplyButton").disabled = true;
     refreshFxRateProvenance();
   }
+  if (event.target.dataset.numeric === "true") {
+    const numeric = TransitCalc.parseNumber(event.target.value);
+    event.target.toggleAttribute("aria-invalid", !Number.isFinite(numeric));
+  }
   if (event.target.dataset.input === "draft") handleInputChange();
   if (event.target.dataset.input === "archive") openArchiveModal();
 });
 
 document.addEventListener("change", event => {
+  if (event.target.dataset.numeric === "true") {
+    const parsed = TransitCalc.parseNumber(event.target.value);
+    if (Number.isFinite(parsed)) event.target.value = String(parsed);
+  }
   if (event.target.dataset.change === "draft") handleInputChange();
   if (workspaceBusy || !storageReady) return;
   if (event.target.dataset.change === "receipt") handleReceiptUpload(event);
