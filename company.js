@@ -280,6 +280,10 @@
   });
 
   guestCalculator.addEventListener("click", () => {
+    if (document.body.classList.contains("ud-shell")) {
+      window.dispatchEvent(new CustomEvent("transit-dashboard-select", {detail:{key:"trips"}}));
+      return;
+    }
     const expanded = document.body.classList.toggle("company-guest-calculator");
     guestCalculator.textContent = expanded ? "بستن محاسبه‌گر" : "نمایش محاسبه‌گر بدون ورود";
     guestCalculator.setAttribute("aria-expanded", String(expanded));
