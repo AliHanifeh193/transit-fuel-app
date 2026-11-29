@@ -292,6 +292,8 @@
     document.body.classList.toggle("company-focused", role === "admin" || role === "accounting");
     document.body.classList.toggle("company-driver", role === "driver");
     document.body.classList.toggle("company-guest", !role);
+    document.body.dataset.companyRole = role;
+    window.dispatchEvent(new CustomEvent("transit-company-role", {detail:{role}}));
     guestActions.hidden = Boolean(role);
     if (role) document.body.classList.remove("company-guest-calculator");
     const companyPanel = document.getElementById("companyPanel");
@@ -439,6 +441,18 @@
     }));
     settings.append(messageBox);
   }
+
+  document.addEventListener("transit-select-company-tab", event => {
+    if (!activeUser) return;
+    const allowed = activeUser.role === "admin"
+      ? ["users", "trips", "audit", "settings"]
+      : activeUser.role === "accounting"
+        ? ["trips", "audit", "settings"]
+        : ["send", "trips", "settings"];
+    if (!allowed.includes(event.detail?.tab) || selectedWorkspaceTab === event.detail.tab) return;
+    selectedWorkspaceTab = event.detail.tab;
+    refresh().catch(report);
+  });
 
   // Switch to the OTP step immediately after a successful first factor.
   // This must not rely on background storage synchronization or workspace refresh.
