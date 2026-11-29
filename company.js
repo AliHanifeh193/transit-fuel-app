@@ -128,8 +128,8 @@
 
   async function submit(vehicle, existing) {
     if (!confirmLocalized("اطلاعات مالی، سوخت اضافی و تصاویر اسناد این سفر برای حسابداری شرکت ارسال شوند؟")) return;
-    readFormIntoState();
-    if ([...document.querySelectorAll("input[type=number]")].some(control => !control.validity.valid)) {
+    if (!readFormIntoState()) throw Error("invalid_amount");
+    if ([...document.querySelectorAll('[data-numeric="true"][data-input="draft"]')].some(control => !Number.isFinite(TransitCalc.parseNumber(control.value)))) {
       throw Error("invalid_amount");
     }
     if (!vehicle) throw Error("invalid_vehicle");
@@ -149,51 +149,112 @@
   }
 
   function describeTrip(view, trip) {
-    view.replaceChildren(element("h3", trip.data.tripTitle), element("p", states[trip.status]),
-      element("p", "خالص دریافتی راننده: " + formatToman(trip.totals.netPayoutToman)),
+    const settled = trip.status === "settled" && trip.settlement;
+    const finance = trip.settlement;
+    view.replaceChildren(
+      element("h3", trip.data.tripTitle),
+      element("p", "وضعیت پرونده: " + states[trip.status]),
+      element("p", settled
+        ? "خالص دریافتی نهایی راننده: " + formatToman(finance.finalToman)
+        : "خالص دریافتی نهایی: در انتظار بازبینی، کارمزد و تأیید مدیر"),
       element("p", "مصرف کل: " + formatNum(trip.totals.totalConsumed) + " لیتر"),
       element("p", "جمع خرید و جریمه مرزی: " + formatToman(trip.totals.borderCostsToman)),
-      element("p", "جمع هزینه سفر: " + formatToman(trip.totals.totalExpensesToman)));
-    for (const [label, value] of [
-      ["تاریخ شروع سفر", formatTripDate(trip.data.tripDate)],
-      ["زمان ایجاد سفر", formatTimestamp(trip.createdAt)],
-      ["زمان درخواست ارسال از دستگاه", formatTimestamp(trip.submissionRequestedAt)],
-      ["زمان دریافت ارسال", formatTimestamp(trip.submittedAt)],
-      ["زمان تأیید حسابداری", formatTimestamp(trip.approvedAt)],
-      ["زمان ثبت تسویه", formatTimestamp(trip.settledAt)]
-    ]) {
-      if (value) view.append(element("p", label + " • " + value));
+      element("p", "جمع هزینه سفر: " + formatToman(trip.totals.totalExpensesToman))
+    );
+    if (finance && (settled || activeUser.role !== "driver")) {
+      const labels = [
+        ["مانده محاسباتی اولیه",finance.preliminaryToman],
+        ["کارمزد راننده (افزوده)",finance.commissionToman],
+        ["پاداش و اضافه پرداختی",finance.bonusToman],
+        ["علی‌الحساب پرداخت‌شده",finance.advanceToman],
+        ["سایر کسورات",finance.deductionsToman]
+      ];
+      for (const [label,value] of labels)
+        view.append(element("p",label+": "+formatToman(value)));
+      if (!settled && activeUser.role !== "driver")
+        view.append(element("p","مانده پیشنهادی حسابداری: "+formatToman(finance.finalToman)+" (غیرقطعی)"));
+    } else if (activeUser.role !== "driver" && Number.isFinite(trip.totals.netPayoutToman)) {
+      view.append(element("p","مانده محاسباتی اولیه (غیرقطعی): "+formatToman(trip.totals.netPayoutToman)));
     }
-    for (const item of [...trip.data.borderFuelItems, ...trip.data.tripExpenses]) {
-      const row = element("p", (item.title || item.borderName) + " | " + item.amount + " " + item.currency);
-      if (item.receiptImage) row.append(button("تصویر سند", () => openImageModal(item.title, item.receiptImage)));
+    for (const [label,value] of [
+      ["تاریخ شروع سفر",formatTripDate(trip.data.tripDate)],
+      ["زمان ایجاد سفر",formatTimestamp(trip.createdAt)],
+      ["زمان درخواست ارسال از دستگاه",formatTimestamp(trip.submissionRequestedAt)],
+      ["زمان دریافت ارسال",formatTimestamp(trip.submittedAt)],
+      ["زمان تأیید مدیر",formatTimestamp(trip.approvedAt)],
+      ["زمان ثبت تسویه",formatTimestamp(trip.settledAt)]
+    ]) if (value) view.append(element("p",label+" • "+value));
+    for (const item of [...trip.data.borderFuelItems,...trip.data.tripExpenses]) {
+      const row=element("p",(item.title || item.borderName)+" | "+item.amount+" "+item.currency);
+      if (item.receiptImage) row.append(button("تصویر سند",()=>openImageModal(item.title,item.receiptImage)));
       view.append(row);
     }
-    if (trip.note) view.append(element("p", trip.note));
-    if (activeUser.role === "accounting") {
-      const actions = {submitted: [["review", "بازبینی"]], reviewed: [["approve", "تأیید"], ["reject", "رد"]],
-        approved: [["settle", "ثبت تسویه"]]}[trip.status] || [];
-      const note = input("text", 1000);
-      if (actions.length) view.append(field("یادداشت حسابداری", note));
-      for (const [action, label] of actions) {
-        view.append(button(label, async () => {
-          if (!confirmLocalized(label + " این سفر؟")) return;
-          await api("trips/" + trip.id, "PATCH", {action, revision: trip.revision, note: note.value});
-          await refresh();
-        }));
+    if (trip.note) view.append(element("p",trip.note));
+    const role=activeUser.role;
+    if (role === "accounting" && trip.status === "submitted") {
+      const adjustments = {};
+      const fields = [
+        ["commissionToman","کارمزد راننده (تومان)"],
+        ["bonusToman","پاداش یا افزایش دریافتی (تومان)"],
+        ["advanceToman","علی‌الحساب پرداخت‌شده (تومان)"],
+        ["deductionsToman","سایر کسورات (تومان)"]
+      ];
+      view.append(element("h4","تنظیم صورتحساب پیشنهادی حسابداری"));
+      for (const [key,label] of fields) {
+        const control=input("text",40);
+        control.inputMode="decimal";
+        control.value="0";
+        adjustments[key]=control;
+        view.append(field(label,control));
       }
+      const note=input("text",1000);
+      view.append(field("یادداشت بررسی حسابداری",note));
+      view.append(button("ثبت بررسی و ارسال برای تأیید مدیر",async()=>{
+        const values={};
+        for (const [key,control] of Object.entries(adjustments)) {
+          const value=TransitCalc.parseNumber(control.value);
+          if(!Number.isSafeInteger(value) || value<0 || value>1e12) throw Error("invalid_amount");
+          values[key]=value;
+        }
+        if(!confirmLocalized("صورتحساب پیشنهادی برای بررسی مدیر ثبت شود؟"))return;
+        await api("trips/"+trip.id,"PATCH",{action:"review",revision:trip.revision,adjustments:values,note:note.value});
+        await refresh();
+      }));
     }
-    if (activeUser.role === "driver" && trip.status === "rejected") {
-      view.append(button("بارگذاری برای اصلاح", () => {
-        if (!confirmLocalized("فرم محلی با نسخه ارسالی جایگزین شود؟")) return;
-        state = normalizeDraft(trip.data);
-        state.plateNo = "";
-        for (const entry of [...state.borderFuelItems, ...state.tripExpenses]) entry.id = crypto.randomUUID();
-        editedArchiveId = null;
-        populateFormFromState();
-        persistCurrentState();
-        renderAll();
-      }), button("ارسال فرم اصلاح‌شده", () => submit(trip.vehicle_id, trip)));
+    if ((role === "admin" || role === "accounting") && trip.status === "reviewed") {
+      const note=input("text",1000);
+      view.append(field(role === "admin" ? "یادداشت مدیر" : "علت رد حسابداری",note));
+      if(role === "admin")view.append(button("تأیید نهایی مدیر",async()=>{
+        if(!confirmLocalized("صورتحساب بررسی‌شده را تأیید می‌کنید؟"))return;
+        await api("trips/"+trip.id,"PATCH",{action:"approve",revision:trip.revision,note:note.value});
+        await refresh();
+      }));
+      view.append(button("رد و بازگشت برای اصلاح",async()=>{
+        if(!note.value.trim())throw Error("invalid_text");
+        if(!confirmLocalized("پرونده برای اصلاح به راننده بازگردد؟"))return;
+        await api("trips/"+trip.id,"PATCH",{action:"reject",revision:trip.revision,note:note.value});
+        await refresh();
+      }));
+    }
+    if(role === "accounting" && trip.status === "approved") {
+      const note=input("text",1000);
+      view.append(field("شماره پیگیری یا سند پرداخت",note));
+      view.append(button("ثبت پرداخت و نهایی کردن تسویه",async()=>{
+        if(!note.value.trim())throw Error("invalid_text");
+        if(!confirmLocalized("پرداخت انجام شده و پرونده تسویه نهایی شود؟"))return;
+        await api("trips/"+trip.id,"PATCH",{action:"settle",revision:trip.revision,note:note.value});
+        await refresh();
+      }));
+    }
+    if(role === "driver" && trip.status === "rejected") {
+      view.append(button("بارگذاری برای اصلاح",()=>{
+        if(!confirmLocalized("فرم محلی با نسخه ارسالی جایگزین شود؟"))return;
+        state=normalizeDraft(trip.data);
+        state.plateNo="";
+        for(const entry of [...state.borderFuelItems,...state.tripExpenses])entry.id=crypto.randomUUID();
+        editedArchiveId=null;
+        populateFormFromState();persistCurrentState();renderAll();
+      }),button("ارسال فرم اصلاح‌شده",()=>submit(trip.vehicle_id,trip)));
     }
   }
 
