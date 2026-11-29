@@ -4,6 +4,8 @@
   const login = document.getElementById("companyLogin");
   const workspace = document.getElementById("companyWorkspace");
   const headerLogout = document.getElementById("companyHeaderLogout");
+  const guestActions = document.getElementById("companyGuestActions");
+  const guestCalculator = document.getElementById("companyGuestCalculator");
   const driverForm = document.getElementById("driverPhoneLogin");
   const otpForm = document.getElementById("companyOtp");
   const otpHint = document.getElementById("otpHint");
@@ -277,10 +279,21 @@
     finally { headerLogout.disabled = false; }
   });
 
+  guestCalculator.addEventListener("click", () => {
+    const expanded = document.body.classList.toggle("company-guest-calculator");
+    guestCalculator.textContent = expanded ? "بستن محاسبه‌گر" : "نمایش محاسبه‌گر بدون ورود";
+    guestCalculator.setAttribute("aria-expanded", String(expanded));
+    if (expanded) document.getElementById("sectionNavBar")?.scrollIntoView({block:"start",behavior:"smooth"});
+    else document.getElementById("companyPanel")?.scrollIntoView({block:"start",behavior:"smooth"});
+  });
+
   function applyRoleLayout() {
     const role = activeUser?.role || "";
     document.body.classList.toggle("company-focused", role === "admin" || role === "accounting");
     document.body.classList.toggle("company-driver", role === "driver");
+    document.body.classList.toggle("company-guest", !role);
+    guestActions.hidden = Boolean(role);
+    if (role) document.body.classList.remove("company-guest-calculator");
     const companyPanel = document.getElementById("companyPanel");
     const tankPanel = document.querySelector(".container > .tank-panel");
     if (companyPanel && tankPanel && companyPanel.nextElementSibling !== tankPanel) {
