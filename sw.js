@@ -1,7 +1,7 @@
 "use strict";
 
 const PREFIX = "transit-fuel-pwa-";
-const CACHE_NAME = PREFIX + "1.0.13-unified-dashboard";
+const CACHE_NAME = PREFIX + "1.0.14-online-fx-confirmation";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./calculations.js", "./storage.js",
   "./company.js", "./unified-dashboard.js", "./app.js", "./i18n.js", "./i18n-catalog.js", "./i18n-catalog-extra.js", "./i18n-catalog-dynamic.js", "./i18n-catalog-app.js", "./privacy.html", "./icon-192.png", "./icon-512.png",
