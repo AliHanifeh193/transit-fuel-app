@@ -2,9 +2,34 @@
 (() => {
   const fields = "initialFuel companyQuota extraOutboundFuel extraReturnFuel fuelSellPriceTry outboundKm outboundWeight outboundRate returnKm returnWeight returnRate emptyKm emptyRate idleFuel".split(" ");
   const currencies = ["IRT", "TRY", "USD", "EUR", "AZN"];
+  // Numeric input accepts Western, Persian, and Arabic-Indic digits,
+  // decimal separators, grouping marks, and optional recognised unit suffixes.
+  // Invalid or ambiguous input is never silently treated as a financial amount.
+  function parseNumber(value) {
+    if (typeof value === "number") return Number.isFinite(value) && value >= 0 && value <= 1e12 ? value : NaN;
+    if (typeof value !== "string") return NaN;
+    let raw = value.trim().replace(/[۰-۹٠-٩]/g, digit => {
+      const point = digit.charCodeAt(0);
+      return String(point >= 0x06F0 ? point - 0x06F0 : point - 0x0660);
+    }).replace(/[−–]/g, "-").replace(/٫/g, ".").replace(/٬/g, ",");
+    if (!raw) return 0;
+    raw = raw.replace(/\s*(?:لیتر|تومان|ریال|لیر|دلار|یورو|مانات|کیلومتر|کیلو متر|تن|km|ltr|liter|litre|try|usd|eur|azn|irt)\s*$/iu, "").trim();
+    // Commas separate thousands unless exactly one comma is between 1-2
+    // decimal digits with no dot; then treat it as the decimal mark.
+    const compact = raw.replace(/[\u00a0\u202f\s]/g, "");
+    let normalized = compact;
+    if (compact.includes(",")) {
+      if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(compact)) normalized = compact.replace(/,/g, "");
+      else if (/^\d+,\d{1,2}$/.test(compact)) normalized = compact.replace(",", ".");
+      else return NaN;
+    }
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return NaN;
+    const number = Number(normalized);
+    return Number.isFinite(number) && number >= 0 && number <= 1e12 ? number : NaN;
+  }
   function amount(value) {
-    const number = Number(value);
-    return Number.isFinite(number) && number > 0 ? Math.min(number, 1e12) : 0;
+    const number = parseNumber(value);
+    return Number.isFinite(number) && number > 0 ? number : 0;
   }
   function rate(state, currency) {
     if (currency === "IRT") return 1;
@@ -73,7 +98,7 @@
     }
 
 
-  const engine = { fields, currencies, amount, rate, convert, calculate };
+  const engine = { fields, currencies, parseNumber, amount, rate, convert, calculate };
   if (typeof module !== "undefined") module.exports = engine;
   else globalThis.TransitCalc = engine;
 })();
