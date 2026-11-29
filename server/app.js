@@ -7,7 +7,7 @@ const {isDeepStrictEqual} = require("node:util");
 const {randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash} = require("node:crypto");
 const {DatabaseSync,backup} = require("node:sqlite");
 const {normalizePhone,maskPhone,newChallenge,verifyCode,webhookSms} = require("./sms-auth");
-const {providerSms,assertSmsSettings} = require("./sms-providers");
+const {providerSms,assertSmsSettings,assertBulkSmsSettings} = require("./sms-providers");
 const {localPreviewEnabled} = require("./sandbox-preview");
 const {ENDPOINT: FX_ENDPOINT, normalizeFxRows} = require("./fx-suggestions");
 const {calculate, fields, currencies} = require("../calculations");
@@ -261,7 +261,10 @@ function createServer({filename, origin, secure = true, authMode = "password", s
       requireCondition(/^https:\/\//i.test(process.env.TRANSIT_SMS_WEBHOOK_URL || "") &&
         Boolean(process.env.TRANSIT_SMS_WEBHOOK_TOKEN),500,"sms_not_configured");
     } else {
-      try {assertSmsSettings();} catch {throw new RequestError(500,"smsir_not_configured");}
+      try {
+        if (process.env.TRANSIT_SMSIR_SEND_MODE === "bulk") assertBulkSmsSettings();
+        else assertSmsSettings();
+      } catch {throw new RequestError(500,"smsir_not_configured");}
       sendSms = providerSms;
     }
   }
