@@ -282,12 +282,30 @@ function createServer({filename, origin, secure = true, authMode = "password", s
           && process.env.TRANSIT_PORT === "8112"
           && origin === "http://localhost:8112"
           && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase()) {
+        const nonce = process.env.TRANSIT_LOGIN_DIAG_NONCE || "";
+        const expectedCheck = (process.env.TRANSIT_LOGIN_DIAG_EXPECTED_CHECK || "").toUpperCase();
+        let samePasswordAsBrowser = null;
+        if (/^[a-f0-9]{32}$/.test(nonce) && /^[A-F0-9]{16}$/.test(expectedCheck)) {
+          const check = createHash("sha256").update(nonce + "\n" + password, "utf8")
+            .digest("hex").slice(0, 16).toUpperCase();
+          samePasswordAsBrowser = check === expectedCheck;
+        }
+        let freshDatabasePasswordMatch = null;
+        try {
+          const fresh = new DatabaseSync(filename, {readOnly: true});
+          try {
+            const freshUser = fresh.prepare("SELECT credential FROM users WHERE username=? AND active=1").get(username);
+            freshDatabasePasswordMatch = Boolean(freshUser && matchesPassword(password, freshUser.credential));
+          } finally { fresh.close(); }
+        } catch { /* Diagnostics must never interrupt login. */ }
         console.log("LOCAL_LOGIN_DIAG", JSON.stringify({
           usernameExact: username === "transit-admin",
           usernameLength: username.length,
           passwordLength: password.length,
           accountFound: Boolean(user),
-          passwordMatch: Boolean(match)
+          passwordMatch: Boolean(match),
+          samePasswordAsBrowser,
+          freshDatabasePasswordMatch
         }));
       }
       requireCondition(match && user, 401, "invalid_credentials");
