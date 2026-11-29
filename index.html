@@ -756,7 +756,14 @@
       background:rgba(15,23,42,.66);
     }
     #companyWorkspace .company-workspace-toolbar h3 { flex:1 1 260px; margin:0; line-height:1.5; }
-    #companyWorkspace .company-logout-button {
+    #companyHeaderLogout:not([hidden]) {
+      display:inline-flex;align-items:center;justify-content:center;
+      background:rgba(244,63,94,.17);border:1px solid rgba(244,63,94,.7);
+      color:#ffe4e6;font-weight:800;
+    }
+    #companyHeaderLogout[hidden] { display:none!important; }
+    #companyHeaderLogout:focus-visible { outline:2px solid #fb7185;outline-offset:2px; }
+        #companyWorkspace .company-logout-button {
       background:rgba(244,63,94,.13); border:1px solid rgba(244,63,94,.65);
       color:#fecdd3; font-weight:800; white-space:nowrap;
     }
@@ -939,6 +946,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="btn company-header-logout" id="companyHeaderLogout" hidden aria-label="خروج امن از پنل کاربری">🚪 خروج از پنل</button>
           <button type="button" class="btn btn-primary" data-action="openArchiveModal">
             📂 آرشیو سفرها (<span id="archiveCountBadge">0</span>)
           </button>
