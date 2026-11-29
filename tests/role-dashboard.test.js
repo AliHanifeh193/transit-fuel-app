@@ -17,3 +17,14 @@ test("each company role has its own focused dashboard sections",()=>{
  assert.match(html,/\.company-role-panel\[hidden\]/);
  assert.match(client,/button\("خروج از پنل", logoutFromPanel\)/);
 });
+
+test("guest entry is compact and preserves the optional same-window calculator",()=>{
+ const client=readFileSync(join(root,"company.js"),"utf8");
+ const html=readFileSync(join(root,"index.html"),"utf8");
+ assert.match(client,/classList\.toggle\("company-guest", !role\)/);
+ assert.match(client,/classList\.toggle\("company-guest-calculator"\)/);
+ assert.match(client,/guestActions\.hidden = Boolean\(role\)/);
+ assert.match(html,/id="companyGuestCalculator"/);
+ assert.match(html,/body\.company-guest:not\(\.company-guest-calculator\)/);
+ assert.match(html,/id="companyGuestActions"/);
+});
