@@ -37,3 +37,13 @@ test("manager login uses literal field values without FormData transformation",(
  assert.match(js,/send\("login",\{username:staff\.elements\.username\.value\.trim\(\),password:staff\.elements\.password\.value\}\)/);
  assert.doesNotMatch(js,/new FormData\(staff\)/);
 });
+
+test("local login diagnostics remain opt-in and sandbox-restricted without secret output",()=>{
+ const server=fs.readFileSync(path.join(root,"server","app.js"),"utf8");
+ assert.match(server,/TRANSIT_LOGIN_DIAGNOSTICS === "1"/);
+ assert.match(server,/TRANSIT_SMS_ENV === "sandbox"/);
+ assert.match(server,/TRANSIT_PORT === "8112"/);
+ assert.match(server,/LOCAL_LOGIN_DIAG/);
+ assert.match(server,/passwordLength: password.length/);
+ assert.match(server,/passwordMatch: Boolean\(match\)/);
+});
