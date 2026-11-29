@@ -211,7 +211,7 @@ function createServer({filename, origin, secure = true, authMode = "password", s
       && process.env.TRANSIT_HOST === "127.0.0.1"
       && process.env.TRANSIT_PORT === "8112"
       && origin === "http://localhost:8112"
-      && path.resolve(filename).toLowerCase() === path.resolve("I:\TransitFuel-SMS-Test\data\transit-sms-test.sqlite").toLowerCase()) {
+      && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase()) {
     const row = db.prepare("SELECT credential FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get();
     console.log("LOCAL_DB_IDENTITY", JSON.stringify({
       credentialTag: row ? createHash("sha256").update(row.credential).digest("hex").slice(0,16) : null
