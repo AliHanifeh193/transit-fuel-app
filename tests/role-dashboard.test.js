@@ -31,7 +31,7 @@ test("guest entry is compact and preserves the optional same-window calculator",
 
 test("initial HTML defaults to compact guest entry before JavaScript storage initialization",()=>{
  const html=readFileSync(join(root,"index.html"),"utf8");
- assert.match(html,/<body class="company-guest">/);
+ assert.match(html,/<body class="company-guest ud-shell">/);
  assert.match(html,/body\.company-guest:not\(\.company-guest-calculator\) \.container/);
 });
 
@@ -40,4 +40,18 @@ test("legacy page sections outside container stay hidden in guest and staff dash
  assert.ok(html.includes("body.company-guest:not(.company-guest-calculator) > [data-app-section]"));
  assert.ok(html.includes("body.company-focused > [data-app-section]"));
  assert.ok(html.includes("body.company-guest:not(.company-guest-calculator) > .bottom-bar"));
+});
+
+test("approved dashboard cards use existing application sections and access controls",()=>{
+ const html=readFileSync(join(root,"index.html"),"utf8");
+ const nav=readFileSync(join(root,"unified-dashboard.js"),"utf8");
+ const company=readFileSync(join(root,"company.js"),"utf8");
+ for(const section of ["dashboard","drivers","trips","accounting","fleet","reports","company","settings"])
+   assert.ok(html.includes('data-ud-card="'+section+'"'));
+ assert.match(html,/unified-dashboard\.js/);
+ assert.match(nav,/show\(companyPanel\)/);
+ assert.match(nav,/show\(sectionCards\[0\]\)/);
+ assert.match(nav,/show\(bottom\)/);
+ assert.match(company,/transit-select-company-tab/);
+ assert.match(company,/allowed\.includes\(event\.detail\?\.tab\)/);
 });
