@@ -724,9 +724,193 @@
       margin: 4px;
     }
     #companyPanel button { margin: 4px; }
+    /* Accessible, wrapped login layout: prevents clipped fields on narrow screens. */
+    #companyPanel #companyLogin,
+    #companyPanel #driverPhoneLogin,
+    #companyPanel #companyOtp {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+      align-items: end;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    #companyPanel #companyLogin[hidden],
+    #companyPanel #driverPhoneLogin[hidden],
+    #companyPanel #companyOtp[hidden] { display: none; }
+    #companyPanel form > h3, #companyPanel form > p { grid-column: 1 / -1; }
+    #companyPanel form > label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    #companyPanel form > label > input { width: 100%; margin: 0; box-sizing: border-box; }
+    #companyPanel form > button { min-height: 42px; justify-self: start; }
+    #companyPanel #companyStatus { min-height: 1.5em; line-height: 1.8; }
   </style>
 
-    <style id="scrollFixStyle">
+  
+  <style id="companyResponsiveLayout">
+    /* Scoped to the authenticated company workspace; no effect on trip calculations. */
+    #companyPanel { width:100%; min-width:0; overflow-wrap:anywhere; }
+    #companyWorkspace { width:100%; min-width:0; display:grid; gap:18px; margin-top:18px; }
+    #companyWorkspace[hidden] { display:none !important; }
+    #companyWorkspace .company-workspace-toolbar {
+      display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+      padding:16px; border-radius:14px; border:1px solid rgba(148,163,184,.24);
+      background:rgba(15,23,42,.66);
+    }
+    #companyWorkspace .company-workspace-toolbar h3 { flex:1 1 260px; margin:0; line-height:1.5; }
+    /* Keep the initial company login clean; the calculator remains available on demand. */
+    body.company-guest:not(.company-guest-calculator) .container > :not(.top-header):not(#companyPanel) {
+      display:none!important;
+    }
+    body.company-guest:not(.company-guest-calculator) .top-header .header-actions,
+    body.company-guest:not(.company-guest-calculator) .top-header .save-status {
+      display:none!important;
+    }
+    body.company-guest .container {max-width:1120px}
+    #companyGuestActions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+    #companyGuestActions[hidden] {display:none!important}
+    #companyGuestCalculator {padding:10px 16px}
+    /* Some legacy approval, feedback and export blocks sit outside .container.
+       Hide them as well until the guest explicitly opens the calculator.
+       The same applies to authenticated staff dashboards. */
+    body.company-guest:not(.company-guest-calculator) > [data-app-section],
+    body.company-guest:not(.company-guest-calculator) > .bottom-bar,
+    body.company-focused > [data-app-section],
+    body.company-focused > .bottom-bar {
+      display:none!important;
+    }
+    /* Role-focused dashboards: managers and accountants see only their workspace. */
+    body.company-focused .container > :not(.top-header):not(#companyPanel) {
+      display:none!important;
+    }
+    body.company-focused .top-header .header-actions > :not(#companyHeaderLogout),
+    body.company-focused .top-header .save-status {
+      display:none!important;
+    }
+    body.company-focused .top-header {margin-bottom:12px;padding:12px 16px}
+    body.company-focused .container {max-width:1120px}
+    .company-role-tabs {
+      display:flex;gap:8px;flex-wrap:wrap;
+      padding:8px 0 2px;
+    }
+    #companyWorkspace .company-role-tab {
+      flex:1 1 150px;max-width:100%;
+      background:rgba(51,65,85,.65);color:#e2e8f0;
+      border:1px solid rgba(148,163,184,.35);
+      border-radius:10px;padding:11px 12px;font-weight:700;
+      white-space:normal;
+    }
+    #companyWorkspace .company-role-tab.active {
+      background:rgba(56,189,248,.22);border-color:#38bdf8;color:#e0f2fe;
+    }
+    #companyWorkspace .company-role-panel {
+      width:100%;min-width:0;
+      padding:16px;border-radius:14px;
+      border:1px solid rgba(148,163,184,.24);
+      background:rgba(15,23,42,.65);
+    }
+    #companyWorkspace .company-role-panel[hidden] {display:none!important}
+    #companyWorkspace .company-role-panel h3 {margin-bottom:12px}
+    @media(max-width:600px){
+      #companyWorkspace .company-role-tab {flex:1 1 calc(50% - 8px);font-size:.83rem}
+      #companyWorkspace .company-role-panel {padding:12px}
+    }
+
+    #companyHeaderLogout:not([hidden]) {
+      display:inline-flex;align-items:center;justify-content:center;
+      background:rgba(244,63,94,.17);border:1px solid rgba(244,63,94,.7);
+      color:#ffe4e6;font-weight:800;
+    }
+    #companyHeaderLogout[hidden] { display:none!important; }
+    #companyHeaderLogout:focus-visible { outline:2px solid #fb7185;outline-offset:2px; }
+        #companyWorkspace .company-logout-button {
+      background:rgba(244,63,94,.13); border:1px solid rgba(244,63,94,.65);
+      color:#fecdd3; font-weight:800; white-space:nowrap;
+    }
+    #companyWorkspace .company-logout-button:hover,
+    #companyWorkspace .company-logout-button:focus-visible {
+      background:rgba(244,63,94,.26); outline:2px solid #fb7185; outline-offset:2px;
+    }
+    #companyWorkspace .company-admin-panel {
+      width:100%; min-width:0; display:grid; gap:16px; padding:18px;
+      border:1px solid rgba(148,163,184,.24); border-radius:14px;
+      background:rgba(15,23,42,.45); box-sizing:border-box;
+    }
+    #companyWorkspace .company-admin-panel h3 { margin:0; }
+    #companyWorkspace .company-admin-controls {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));
+      gap:14px; align-items:end; min-width:0;
+    }
+    #companyWorkspace .company-admin-controls > label,
+    #companyWorkspace .company-password-details > label,
+    #companyWorkspace > label,
+    #companyWorkspace .company-admin-roster-row > label {
+      display:flex; flex-direction:column; align-items:stretch; gap:6px;
+      min-width:0; font-size:.91rem;
+    }
+    #companyWorkspace .company-admin-controls input,
+    #companyWorkspace .company-admin-controls select,
+    #companyWorkspace .company-password-details input,
+    #companyWorkspace .company-admin-roster-row input,
+    #companyWorkspace > label textarea {
+      display:block; width:100%; min-width:0; max-width:100%;
+      box-sizing:border-box; margin:0; padding:11px 12px;
+      border:1px solid rgba(148,163,184,.32);
+      border-radius:9px; background:#111c2d; color:#f1f5f9;
+    }
+    #companyWorkspace .company-admin-controls button { width:100%; min-height:43px; }
+
+    #companyWorkspace .company-fleet-controls {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px;
+      align-items:end; max-width:600px;
+    }
+    #companyWorkspace .company-fleet-controls > label {
+      min-width:0; display:flex; flex-direction:column; gap:6px;
+    }
+    #companyWorkspace .company-fleet-controls input {
+      display:block; width:100%; box-sizing:border-box; padding:11px 12px; margin:0;
+      background:#111c2d; color:#f1f5f9; border:1px solid rgba(148,163,184,.32); border-radius:9px;
+    }
+    #companyWorkspace .company-action-row {display:flex; align-items:center; flex-wrap:wrap; gap:10px;}
+    #companyWorkspace .company-action-row button {width:auto; max-width:100%; padding:10px 18px;}
+    #companyWorkspace .company-feedback-compose {display:grid; gap:10px; max-width:760px;}
+    #companyWorkspace .company-feedback-compose > label {display:grid; gap:7px;}
+    #companyWorkspace .company-feedback-compose textarea {
+      min-height:100px; max-width:100%; width:100%; box-sizing:border-box; padding:12px;
+      background:#111c2d; color:#f1f5f9; border:1px solid rgba(148,163,184,.32); border-radius:9px;
+    }
+    #companyWorkspace .company-feedback-compose > button {justify-self:start; width:auto; padding:10px 20px;}
+    #companyWorkspace .company-admin-panel h4 {margin:2px 0 0; font-size:1rem; color:#dbeafe;}
+    @media(max-width:540px) {
+      #companyWorkspace .company-fleet-controls {grid-template-columns:minmax(0,1fr);}
+      #companyWorkspace .company-fleet-controls > button {width:100%;}
+    }
+
+    #companyWorkspace .company-admin-roster { display:grid; gap:10px; min-width:0; }
+    #companyWorkspace .company-admin-roster-row {
+      display:flex; align-items:center; flex-wrap:wrap; gap:12px;
+      padding:12px 14px; background:rgba(30,41,59,.6);
+      border:1px solid rgba(148,163,184,.15); border-radius:10px;
+      line-height:1.8; overflow-wrap:anywhere;
+    }
+    #companyWorkspace .company-admin-roster-row > label { flex:1 1 180px; }
+    #companyWorkspace .company-password-details {
+      padding:14px 16px; border:1px solid rgba(148,163,184,.2);
+      border-radius:12px; background:rgba(15,23,42,.45);
+    }
+    #companyWorkspace .company-password-details summary { cursor:pointer; font-weight:600; }
+    #companyWorkspace .company-password-details[open] {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+      gap:12px; align-items:end;
+    }
+    #companyWorkspace .company-password-details summary { grid-column:1/-1; }
+    #companyWorkspace > label textarea { min-height:96px; }
+    @media(max-width:540px) {
+      #companyWorkspace .company-admin-panel { padding:12px; }
+      #companyWorkspace .company-workspace-toolbar { padding:12px; }
+      #companyWorkspace .company-admin-roster-row > button { width:100%; }
+    }
+  </style>
+
+  <style id="scrollFixStyle">
       html, body {
         overflow-x: hidden;
         overflow-y: auto !important;
@@ -791,7 +975,7 @@
     </style>
 
 </head>
-<body>
+<body class="company-guest">
   <div id="toast" class="toast">انجام شد</div>
 
   <div class="container">
@@ -820,6 +1004,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="btn company-header-logout" id="companyHeaderLogout" hidden aria-label="خروج امن از پنل کاربری">🚪 خروج از پنل</button>
           <button type="button" class="btn btn-primary" data-action="openArchiveModal">
             📂 آرشیو سفرها (<span id="archiveCountBadge">0</span>)
           </button>
@@ -1454,15 +1639,40 @@
     <section class="card" id="companyPanel" aria-label="سامانه شرکت">
       <h2>سامانه شرکت</h2>
       <p id="companyStatus" role="status"></p>
+      <div id="companyGuestActions">
+        <p>برای مدیریت شرکت وارد حساب خود شوید. محاسبات آزمایشی بدون ورود نیز در همین پنجره در دسترس است.</p>
+        <button id="companyGuestCalculator" type="button" class="btn btn-ghost" aria-expanded="false">نمایش محاسبه‌گر بدون ورود</button>
+      </div>
       <form id="companyLogin">
         <label>نام کاربری <input name="username" autocomplete="username" required></label>
         <label>رمز عبور <input name="password" type="password" autocomplete="current-password" required></label>
         <button>ورود</button>
       </form>
+      <form id="driverPhoneLogin" hidden>
+        <h3>ورود راننده با پیامک</h3>
+        <label>شماره موبایل ایران
+          <input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+989121234567" required>
+        </label>
+        <button type="submit">ارسال کد ورود</button>
+      </form>
+      <form id="companyOtp" hidden>
+        <h3>تأیید کد یک‌بارمصرف</h3>
+        <p id="otpHint"></p>
+        <label>کد شش‌رقمی
+          <input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+        </label>
+        <button type="submit">تأیید و ورود</button>
+        <button type="button" id="cancelOtp">بازگشت</button>
+      </form>
       <div id="companyWorkspace" hidden></div>
     </section>
     <script src="calculations.js"></script>
     <script src="storage.js"></script>
+    <script src="i18n-catalog.js" defer></script>
+    <script src="i18n-catalog-extra.js" defer></script>
+    <script src="i18n-catalog-dynamic.js" defer></script>
+    <script src="i18n-catalog-app.js" defer></script>
+    <script src="i18n.js" defer></script>
     <script src="app.js" defer></script>
     <script src="company.js" defer></script>
 

@@ -5,15 +5,27 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {isDeepStrictEqual} = require("node:util");
 const {randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash} = require("node:crypto");
-const {DatabaseSync} = require("node:sqlite");
+const {DatabaseSync,backup} = require("node:sqlite");
+const {normalizePhone,maskPhone,newChallenge,verifyCode,webhookSms} = require("./sms-auth");
+const {providerSms,assertSmsSettings} = require("./sms-providers");
+const {localPreviewEnabled} = require("./sandbox-preview");
 const {calculate, fields, currencies} = require("../calculations");
 const root = path.resolve(__dirname, "..");
 const assets = new Map(Object.entries({
   "index.html": "text/html; charset=utf-8",
+  "manager-login.html": "text/html; charset=utf-8",
+  "manager-login.js": "text/javascript; charset=utf-8",
+  "manager-setup.html": "text/html; charset=utf-8",
+  "manager-setup.js": "text/javascript; charset=utf-8",
   "privacy.html": "text/html; charset=utf-8",
   "calculations.js": "text/javascript; charset=utf-8",
   "storage.js": "text/javascript; charset=utf-8",
   "company.js": "text/javascript; charset=utf-8",
+  "i18n.js": "text/javascript; charset=utf-8",
+  "i18n-catalog.js": "text/javascript; charset=utf-8",
+  "i18n-catalog-extra.js": "text/javascript; charset=utf-8",
+  "i18n-catalog-dynamic.js": "text/javascript; charset=utf-8",
+  "i18n-catalog-app.js": "text/javascript; charset=utf-8",
   "app.js": "text/javascript; charset=utf-8",
   "sw.js": "text/javascript; charset=utf-8",
   "manifest.json": "application/manifest+json",
@@ -32,6 +44,9 @@ function openDatabase(filename) {
       role TEXT NOT NULL CHECK(role IN ('driver','admin','accounting')),
       credential TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1
     );
+    CREATE TABLE IF NOT EXISTS auth_settings (key TEXT PRIMARY KEY,value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS phone_accounts (user_id TEXT PRIMARY KEY REFERENCES users(id),phone TEXT UNIQUE NOT NULL);
+    CREATE TABLE IF NOT EXISTS otp_challenges (id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),purpose TEXT NOT NULL,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL,created INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
     );
@@ -95,6 +110,7 @@ function insertUser(db, entry) {
   const id = randomUUID();
   db.prepare("INSERT INTO users (id,username,name,role,credential) VALUES (?,?,?,?,?)")
     .run(id, username, name, entry.role, passwordRecord(entry.password));
+  if(entry.phone){const phone=normalizePhone(entry.phone);requireCondition(phone,400,"invalid_phone");db.prepare("INSERT INTO phone_accounts(user_id,phone) VALUES(?,?)").run(id,phone);}
   return id;
 }
 
@@ -187,22 +203,128 @@ async function getBody(req) {
   }
 }
 
-function createServer({filename, origin, secure = true}) {
+function createServer({filename, origin, secure = true, authMode = "password", sendSms = webhookSms}) {
+  const sandboxOtpPreview=localPreviewEnabled({filename,origin,secure,env:process.env});
   const db = openDatabase(filename);
-  const attempts = new Map();
+  const browserSetupEnabled = process.env.TRANSIT_BROWSER_ADMIN_SETUP === "1"
+    && process.env.TRANSIT_SMS_ENV === "sandbox"
+    && process.env.TRANSIT_HOST === "127.0.0.1"
+    && process.env.TRANSIT_PORT === "8112"
+    && origin === "http://localhost:8112"
+    && secure === false
+    && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase();
+  const setupSecret = browserSetupEnabled ? randomBytes(32).toString("hex") : null;
+  const setupDeadline = Date.now()+10*60*1000;
+  let setupUsed = false;
+  let setupBusy = false;
+  if (browserSetupEnabled) {
+    console.log("LOCAL_BROWSER_ADMIN_SETUP_URL: "+origin+"/manager-setup.html#token="+setupSecret);
+    console.log("LOCAL_BROWSER_ADMIN_SETUP_PRIVATE: YES; link valid 10 minutes, once only");
+  }
+  // Diagnostic only on the isolated local sandbox. An opaque tag confirms
+  // whether the server and standalone checker loaded the same credential record.
+  if (process.env.TRANSIT_LOGIN_DIAGNOSTICS === "1"
+      && process.env.TRANSIT_SMS_ENV === "sandbox"
+      && process.env.TRANSIT_HOST === "127.0.0.1"
+      && process.env.TRANSIT_PORT === "8112"
+      && origin === "http://localhost:8112"
+      && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase()) {
+    const row = db.prepare("SELECT credential FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get();
+    console.log("LOCAL_DB_IDENTITY", JSON.stringify({
+      credentialTag: row ? createHash("sha256").update(row.credential).digest("hex").slice(0,16) : null
+    }));
+  }
+  requireCondition(["password","sms"].includes(authMode),500,"invalid_auth_mode");
+  if (authMode === "sms" && sendSms === webhookSms) {
+    const provider = process.env.TRANSIT_SMS_PROVIDER || "webhook";
+    requireCondition(["webhook","smsir"].includes(provider),500,"sms_provider_invalid");
+    if (provider === "webhook") {
+      requireCondition(/^https:\/\//i.test(process.env.TRANSIT_SMS_WEBHOOK_URL || "") &&
+        Boolean(process.env.TRANSIT_SMS_WEBHOOK_TOKEN),500,"sms_not_configured");
+    } else {
+      try {assertSmsSettings();} catch {throw new RequestError(500,"smsir_not_configured");}
+      sendSms = providerSms;
+    }
+  }
+  // Sessions granted under password-only mode must never survive an SMS-MFA cutover.
+  const previousMode=db.prepare("SELECT value FROM auth_settings WHERE key='mode'").get()?.value;
+  if(previousMode!==authMode) atomic(db,()=>{
+    db.prepare("DELETE FROM sessions").run();
+    db.prepare("INSERT INTO auth_settings(key,value) VALUES('mode',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(authMode);
+  });
+  const attempts=new Map(), otpRequests=new Map();
   const hash = token => createHash("sha256").update(token).digest("hex");
   const cookie = secure ? "__Host-transit" : "transit";
   function setCookie(res, token, age) {
     res.setHeader("Set-Cookie", `${cookie}=${token}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`);
   }
 
+  function startSession(res,account,token){
+    const now=Date.now(),sid=randomBytes(32).toString("hex"),age=28800;
+    db.prepare("DELETE FROM sessions WHERE expires<=?").run(now);
+    if(token)db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
+    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash(sid),account.id,now+age*1000);
+    setCookie(res,sid,age);return{id:account.id,name:account.name,role:account.role};
+  }
+  function throttle(key, minGap = 60000, max = 5){
+    const now=Date.now();let state=otpRequests.get(key);
+    if(!state||state.until<now){state={count:0,last:0,until:now+600000};}
+    requireCondition(state.count<max&&now-state.last>=minGap,429,"try_later");
+    state.count++;state.last=now;otpRequests.set(key,state);
+  }
+  async function issueOtp(account,purpose){
+    const phone=db.prepare("SELECT phone FROM phone_accounts WHERE user_id=?").get(account.id)?.phone;
+    requireCondition(phone,409,"phone_required");
+    const {id,code}=newChallenge(db,account.id,purpose);
+    try{await sendSms(phone,code);}catch{
+      db.prepare("DELETE FROM otp_challenges WHERE id=?").run(id);
+      throw new RequestError(503,"sms_unavailable");
+    }
+    // Show the code only on the isolated localhost Sandbox console, never in an HTTP response.
+    if(sandboxOtpPreview) console.log("LOCAL_SANDBOX_OTP:",code,"VALID_FOR_SECONDS: 180");
+    return{challengeId:id,phoneMasked:maskPhone(phone),expiresIn:180};
+  }
   async function api(req, res, route) {
     const method = req.method;
     if (method !== "GET") requireCondition(req.headers.origin === origin, 403, "invalid_origin");
     const token = req.headers.cookie?.split(/;\s*/).find(value => value.startsWith(cookie + "="))?.split("=")[1];
     if (method === "GET" && route === "/api/health") {
       db.prepare("SELECT 1").get();
-      return {status: "ok", version: "1.0.0"};
+      return {status: "ok", version: "1.0.0", authMode};
+    }
+    if (method === "POST" && route === "/api/local-admin-setup") {
+      requireCondition(browserSetupEnabled && !setupUsed && !setupBusy && Date.now() < setupDeadline, 404, "not_found");
+      const body = await getBody(req);
+      const supplied = body.token;
+      requireCondition(typeof supplied === "string" && /^[a-f0-9]{64}$/.test(supplied)
+        && timingSafeEqual(Buffer.from(supplied,"hex"),Buffer.from(setupSecret,"hex")), 403, "invalid_setup_token");
+      const password = body.password;
+      requireCondition(typeof password === "string" && password.length >= 12 && password.length <= 128
+        && /^[\x21-\x7e]+$/.test(password) && password === body.confirm, 400, "invalid_setup_password");
+      requireCondition(db.prepare("SELECT 1 FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get(),404,"not_found");
+      setupBusy = true;
+      try {
+        const backupDir = path.resolve("I:\\TransitFuel-SMS-Test\\backups");
+        fs.mkdirSync(backupDir,{recursive:true});
+        const dest=path.join(backupDir,"transit-admin-before-browser-setup-"+new Date().toISOString().replace(/[:.]/g,"-")+"-"+randomBytes(4).toString("hex")+".sqlite");
+        await backup(db,dest);
+        const check = new DatabaseSync(dest,{readOnly:true});
+        try {requireCondition(check.prepare("PRAGMA integrity_check").get().integrity_check === "ok",500,"backup_invalid");}
+        finally {check.close();}
+        const salt=randomBytes(16).toString("hex");
+        const newCredential=salt+":"+credential(password,salt).toString("hex");
+        atomic(db,()=>{
+          const admin=db.prepare("SELECT id FROM users WHERE username='transit-admin' AND role='admin' AND active=1").get();
+          requireCondition(admin,404,"not_found");
+          db.prepare("UPDATE users SET credential=? WHERE id=?").run(newCredential,admin.id);
+          db.prepare("DELETE FROM sessions WHERE user_id=?").run(admin.id);
+          db.prepare("DELETE FROM otp_challenges WHERE user_id=?").run(admin.id);
+          audit(db,admin.id,admin.id,"sandbox_browser_password_set");
+        });
+        setupUsed = true;
+        console.log("LOCAL_BROWSER_ADMIN_SETUP: PASS; BACKUP: "+dest);
+        return {ok:true};
+      } finally {setupBusy = false;}
     }
     if (method === "POST" && route === "/api/login") {
       const now = Date.now();
@@ -217,15 +339,74 @@ function createServer({filename, origin, secure = true}) {
       const password = textLength(body.password, 128);
       const user = db.prepare("SELECT * FROM users WHERE username=? AND active=1").get(username);
       const match = matchesPassword(password, user?.credential);
+      // Explicitly enabled localhost-only diagnostic: never log credentials or tokens.
+      if (process.env.TRANSIT_LOGIN_DIAGNOSTICS === "1"
+          && process.env.TRANSIT_SMS_ENV === "sandbox"
+          && process.env.TRANSIT_HOST === "127.0.0.1"
+          && process.env.TRANSIT_PORT === "8112"
+          && origin === "http://localhost:8112"
+          && path.resolve(filename).toLowerCase() === path.resolve("I:\\TransitFuel-SMS-Test\\data\\transit-sms-test.sqlite").toLowerCase()) {
+        const nonce = process.env.TRANSIT_LOGIN_DIAG_NONCE || "";
+        const expectedCheck = (process.env.TRANSIT_LOGIN_DIAG_EXPECTED_CHECK || "").toUpperCase();
+        let samePasswordAsBrowser = null;
+        if (/^[a-f0-9]{32}$/.test(nonce) && /^[A-F0-9]{16}$/.test(expectedCheck)) {
+          const check = createHash("sha256").update(nonce + "\n" + password, "utf8")
+            .digest("hex").slice(0, 16).toUpperCase();
+          samePasswordAsBrowser = check === expectedCheck;
+        }
+        let freshDatabasePasswordMatch = null;
+        let freshCredentialSameAsActive = null;
+        let freshCredentialTag = null;
+        try {
+          const fresh = new DatabaseSync(filename, {readOnly: true});
+          try {
+            const freshUser = fresh.prepare("SELECT credential FROM users WHERE username=? AND active=1").get(username);
+            freshDatabasePasswordMatch = Boolean(freshUser && matchesPassword(password, freshUser.credential));
+            freshCredentialSameAsActive = Boolean(freshUser && user && freshUser.credential === user.credential);
+            freshCredentialTag = freshUser ? createHash("sha256").update(freshUser.credential).digest("hex").slice(0,16) : null;
+          } finally { fresh.close(); }
+        } catch { /* Diagnostics must never interrupt login. */ }
+        console.log("LOCAL_LOGIN_DIAG", JSON.stringify({
+          usernameExact: username === "transit-admin",
+          usernameLength: username.length,
+          passwordLength: password.length,
+          accountFound: Boolean(user),
+          passwordMatch: Boolean(match),
+          samePasswordAsBrowser,
+          freshDatabasePasswordMatch,
+          freshCredentialSameAsActive,
+          freshCredentialTag
+        }));
+      }
       requireCondition(match && user, 401, "invalid_credentials");
       attempts.delete(ip);
-      const id = randomBytes(32).toString("hex");
-      const age = 8 * 60 * 60;
-      db.prepare("DELETE FROM sessions WHERE expires<=?").run(now);
-      if (token) db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
-      db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(hash(id), user.id, now + age * 1000);
-      setCookie(res, id, age);
-      return {id: user.id, name: user.name, role: user.role};
+      if(authMode==="sms"){
+        requireCondition(user.role!=="driver",403,"driver_otp_only");
+        throttle("all:"+ip, 0, 30);
+        throttle("staff:"+ip+":"+user.id);
+        return {...(await issueOtp(user,"staff")),mfaRequired:true};
+      }
+      return startSession(res,user,token);
+    }
+    if(authMode==="sms"&&method==="POST"&&route==="/api/auth/request"){
+      const body=await getBody(req),phone=normalizePhone(body.phone);
+      requireCondition(phone,400,"invalid_phone");
+      throttle("all:"+req.socket.remoteAddress, 0, 30);
+      throttle("driver:"+req.socket.remoteAddress+":"+phone);
+      const account=db.prepare(`SELECT u.id,u.name,u.role FROM users u JOIN phone_accounts p ON p.user_id=u.id WHERE p.phone=? AND u.role='driver' AND u.active=1`).get(phone);
+      if(!account)return{requested:true,challengeId:randomBytes(32).toString("hex"),phoneMasked:maskPhone(phone),expiresIn:180};
+      return{...(await issueOtp(account,"driver")),requested:true};
+    }
+    if(authMode==="sms"&&method==="POST"&&route==="/api/auth/verify"){
+      const body=await getBody(req);
+      requireCondition(typeof body.challengeId==="string"&&/^[a-f0-9]{64}$/.test(body.challengeId),400,"invalid_challenge");
+      const c=db.prepare(`SELECT c.*,u.id AS account_id,u.name,u.role,u.active FROM otp_challenges c JOIN users u ON c.user_id=u.id WHERE c.id=?`).get(body.challengeId);
+      requireCondition(c&&c.active&&c.expires>Date.now()&&c.attempts<5,401,"invalid_otp");
+      db.prepare("UPDATE otp_challenges SET attempts=attempts+1 WHERE id=?").run(c.id);
+      requireCondition(verifyCode(body.code,c),401,"invalid_otp");
+      requireCondition(c.purpose===(c.role==="driver"?"driver":"staff"),403,"forbidden");
+      db.prepare("DELETE FROM otp_challenges WHERE id=?").run(c.id);
+      return startSession(res,{id:c.account_id,name:c.name,role:c.role},token);
     }
     const user = token && db.prepare(`
       SELECT u.id,u.name,u.role FROM users u JOIN sessions s ON s.user_id=u.id
@@ -257,15 +438,31 @@ function createServer({filename, origin, secure = true}) {
     }
     if (method === "GET" && route === "/api/users") {
       requireCondition(user.role === "admin", 403, "forbidden");
-      return db.prepare("SELECT id,username,name,role,active FROM users ORDER BY username").all();
+      return db.prepare("SELECT u.id,u.username,u.name,u.role,u.active,p.phone FROM users u LEFT JOIN phone_accounts p ON p.user_id=u.id ORDER BY u.username").all();
     }
     if (method === "POST" && route === "/api/users") {
       requireCondition(user.role === "admin", 403, "forbidden");
       const body = await getBody(req);
+      if (authMode === "sms") requireCondition(normalizePhone(body.phone), 400, "invalid_phone");
       return atomic(db, () => {
         const id = insertUser(db, body);
+        // insertUser already enrolls the phone inside this transaction.
         audit(db, user.id, id, "user_created");
         return {id};
+      });
+    }
+    const phoneUpdate=/^\/api\/users\/([a-f0-9-]{36})\/phone$/.exec(route);
+    if(method==="PATCH"&&phoneUpdate){
+      requireCondition(user.role==="admin"&&user.id!==phoneUpdate[1],403,"forbidden");
+      const body=await getBody(req),phone=normalizePhone(body.phone);
+      requireCondition(phone,400,"invalid_phone");
+      return atomic(db,()=>{
+        const target=db.prepare("SELECT id FROM users WHERE id=?").get(phoneUpdate[1]);
+        requireCondition(target,404,"not_found");
+        db.prepare("INSERT INTO phone_accounts(user_id,phone) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone").run(target.id,phone);
+        db.prepare("DELETE FROM sessions WHERE user_id=?").run(target.id);
+        db.prepare("DELETE FROM otp_challenges WHERE user_id=?").run(target.id);
+        audit(db,user.id,target.id,"phone_updated");return{};
       });
     }
     const managed = /^\/api\/(users|vehicles)\/([a-f0-9-]{36})$/.exec(route);
@@ -277,7 +474,10 @@ function createServer({filename, origin, secure = true}) {
       return atomic(db, () => {
         const changed = db.prepare(`UPDATE ${table} SET active=? WHERE id=?`).run(Number(body.active), id);
         requireCondition(changed.changes === 1, 404, "not_found");
-        if (table === "users" && !body.active) db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+        if (table === "users" && !body.active) {
+          db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+          db.prepare("DELETE FROM otp_challenges WHERE user_id=?").run(id);
+        }
         audit(db, user.id, id, body.active ? "enabled" : "disabled");
         return {};
       });
@@ -396,6 +596,9 @@ function createServer({filename, origin, secure = true}) {
       }
       const file = route === "/" ? "index.html" : route.slice(1);
       requireCondition(["GET", "HEAD"].includes(req.method) && assets.has(file), 404, "not_found");
+      if (file === "manager-setup.html" || file === "manager-setup.js") {
+        requireCondition(browserSetupEnabled && !setupUsed && Date.now() < setupDeadline,404,"not_found");
+      }
       res.setHeader("Content-Type", assets.get(file));
       res.setHeader("Cache-Control", "no-cache");
       res.end(req.method === "HEAD" ? undefined : fs.readFileSync(path.join(root, file)));
@@ -429,6 +632,21 @@ if (require.main === module) {
       audit(db, id, id, "initial_admin_created");
     });
     db.close();
+  } else if (process.argv[2] === "set-phone") {
+    const username = process.argv[3], phone = normalizePhone(process.argv[4]);
+    requireCondition(username && phone, 400, "invalid_phone");
+    const db = openDatabase(filename);
+    try {
+      const account = db.prepare("SELECT id FROM users WHERE username=?").get(username);
+      requireCondition(account, 404, "not_found");
+      atomic(db, () => {
+        db.prepare("INSERT INTO phone_accounts(user_id,phone) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone").run(account.id, phone);
+        db.prepare("DELETE FROM sessions WHERE user_id=?").run(account.id);
+        db.prepare("DELETE FROM otp_challenges WHERE user_id=?").run(account.id);
+        audit(db, account.id, account.id, "phone_provisioned");
+      });
+      console.log("Phone registered for:", username);
+    } finally { db.close(); }
   } else {
     const port = Number(process.env.TRANSIT_PORT || 8100);
     const host = process.env.TRANSIT_HOST || "127.0.0.1";
@@ -437,7 +655,7 @@ if (require.main === module) {
     if (!secure && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)) {
       throw Error("A non-loopback public origin requires HTTPS");
     }
-    const server = createServer({filename, origin, secure});
+    const server = createServer({filename, origin, secure, authMode: process.env.TRANSIT_AUTH_MODE || "password"});
     server.listen(port, host, () => console.log(`Transit Fuel V1.0.0 on ${host}:${port}`));
     for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
   }
