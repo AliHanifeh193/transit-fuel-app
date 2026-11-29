@@ -34,7 +34,7 @@ test("Manager approves; accounting reviews and records payment; driver sees fina
  assert.match(server,/settle: \["approved","settled","accounting"\]/);
  assert.match(server,/review: \["submitted","reviewed","accounting"\]/);
  assert.match(server,/if \(viewerRole === "driver"\) delete exposedTotals\.netPayoutToman/);
- assert.match(ui,/در انتظار بازبینی، کارمزد و تأیید مدیر/);
+ assert.match(ui,/در انتظار بررسی حسابداری، تأیید مدیر و ثبت تسویه/);
  assert.match(ui,/خالص قابل پرداخت به راننده:/);
  assert.match(ui,/کارمزد راننده \(تومان\)/);
 });
