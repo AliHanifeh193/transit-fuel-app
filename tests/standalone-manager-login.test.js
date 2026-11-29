@@ -34,7 +34,9 @@ test("standalone manager login maintains two-factor server verification",()=>{
 
 test("manager login uses literal field values without FormData transformation",()=>{
  const js=fs.readFileSync(path.join(root,"manager-login.js"),"utf8");
- assert.match(js,/send\("login",\{username:staff\.elements\.username\.value\.trim\(\),password:staff\.elements\.password\.value\}\)/);
+ assert.match(js,/const credentials=\{username:staff\.elements\.username\.value\.trim\(\),password:staff\.elements\.password\.value\}/);
+ assert.match(js,/send\("login",credentials\)/);
+ assert.match(js,/SUBMITTED_PASSWORD_CHECK/);
  assert.doesNotMatch(js,/new FormData\(staff\)/);
 });
 
