@@ -66,8 +66,9 @@ test("company workflow with isolated accounts, idempotent submission, conflict d
   const requestedAt = "2026-11-26T21:30:27.000Z";
   const put = (revision, status = 200, input = data, cookie = driver) =>
     call(route, status, {method: "PUT", cookie, data: {revision, data: input, vehicleId, requestedAt}});
-  const action = (action, revision, status = 200, cookie = accounts, note = "") =>
-    call(route, status, {method: "PATCH", cookie, data: {action, revision, note}});
+  const action = (action, revision, status = 200, cookie = accounts, note = "", adjustments = null) =>
+    call(route, status, {method: "PATCH", cookie, data: {action, revision, note, ...(adjustments && {adjustments})}});
+  const money = {commissionToman: 5000,bonusToman: 1000,advanceToman: 2000,deductionsToman: 500};
   await put(0, 400, {...data, idleFuel: -1});
   await put(0, 400, {...data, rates: {...data.rates, TRY: 0}});
   await put(0, 400, {...data, createdAt: "2026-02-30T21:00:05Z"});
@@ -80,7 +81,8 @@ test("company workflow with isolated accounts, idempotent submission, conflict d
   assert.notEqual(submitted.submittedAt, requestedAt);
   assert.equal(submitted.approvedAt, null);
   assert.equal(submitted.settledAt, null);
-  assert.equal(submitted.totals.netPayoutToman, 39_500);
+  assert.equal(submitted.totals.netPayoutToman, undefined);
+  assert.equal(submitted.settlement, null);
   assert.match(submitted.data.tripExpenses[0].receiptImage, /^data:image\/png/);
   const retried = (await put(0)).value;
   assert.equal(retried.revision, 1);
@@ -88,17 +90,27 @@ test("company workflow with isolated accounts, idempotent submission, conflict d
   await put(0, 404, data, other);
   assert.deepEqual((await call("trips", 200, {cookie: other})).value, []);
   await call(route, 404, {cookie: other});
-  await call(route, 403, {cookie: admin});
-  await action("review", 1, 403, driver);
-  await action("review", 1);
-  await action("approve", 1, 409);
+  assert.equal((await call(route, 200, {cookie: admin})).value.totals.netPayoutToman, 39_500);
+  await action("review", 1, 403, driver, "", money);
+  await action("review", 1, 400);
+  await action("review", 1, 400, accounts, "", {...money,commissionToman:-1});
+  const reviewedFirst = (await action("review", 1, 200, accounts, "", money)).value;
+  assert.equal(reviewedFirst.settlement.finalToman, 43_000);
+  assert.equal((await call(route, 200, {cookie: driver})).value.settlement, null);
+  await action("approve", 2, 403, accounts);
+  await action("approve", 2, 409, admin);
   await action("reject", 2, 200, accounts, "اصلاح");
   const resubmitted = (await put(3, 200, {...data, createdAt: "2000-01-01T00:00:00Z"})).value;
   assert.equal(resubmitted.createdAt, submitted.createdAt);
-  await action("review", 4);
-  const approved = (await action("approve", 5)).value;
+  await action("review", 4, 200, accounts, "", money);
+  const approved = (await action("approve", 5, 200, admin)).value;
+  assert.equal(approved.settlement.finalToman, 43_000);
+  assert.equal((await call(route, 200, {cookie: driver})).value.settlement, null);
   await action("settle", 6, 400);
   const settled = (await action("settle", 6, 200, accounts, "مرجع ۱۲۳")).value;
+  assert.equal(settled.settlement.finalToman,43_000);
+  assert.equal((await call(route, 200, {cookie: driver})).value.settlement.finalToman,43_000);
+  assert.equal((await call(route, 200, {cookie: driver})).value.totals.netPayoutToman,undefined);
   assert.equal(settled.status, "settled");
   assert.equal(settled.approvedAt, approved.updated);
   assert.equal(settled.settledAt, settled.updated);
