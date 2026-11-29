@@ -1011,6 +1011,14 @@
   .ud-current p{font-size:.83rem;color:#cbd5e1;margin:0}
   .ud-current .ud-info{font-size:.75rem;color:#7dd3fc;border:1px solid rgba(56,189,248,.3);
     padding:4px 9px;border-radius:40px;white-space:nowrap}
+  body.ud-shell.company-guest:not(.company-guest-calculator) > .bottom-bar.ud-visible,
+  body.ud-shell.company-focused > .bottom-bar.ud-visible,
+  body.ud-shell.company-guest:not(.company-guest-calculator) > #bottomFeedbackAndApprovalSection.ud-visible,
+  body.ud-shell.company-focused > #bottomFeedbackAndApprovalSection.ud-visible {display:block!important}
+  body.ud-shell.company-guest[data-ud-view="company"] #driverPhoneLogin,
+  body.ud-shell.company-guest[data-ud-view="accounting"] #driverPhoneLogin,
+  body.ud-shell.company-guest[data-ud-view="fleet"] #driverPhoneLogin {display:none!important}
+  body.ud-shell.company-guest[data-ud-view="drivers"] #companyLogin {display:none!important}
   body.ud-shell .bottom-bar.ud-visible{position:relative!important;bottom:auto!important;margin:14px auto!important;
     max-width:1160px;width:calc(100% - 28px);background:rgba(15,23,42,.8);border-radius:14px}
   body.ud-shell #companyPanel.ud-visible {padding:18px;border:1px solid rgba(148,163,184,.28);
