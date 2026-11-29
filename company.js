@@ -148,19 +148,32 @@
     await refresh();
   }
 
+  function financeBalanceNode(value, provisional = false) {
+    const amount = Math.round(Number(value));
+    const debt = amount < 0;
+    const line = element("p", (debt ? "بدهی راننده: " : "خالص قابل پرداخت به راننده: ") +
+      (debt ? "−" : "") + formatToman(Math.abs(amount)) +
+      (provisional ? " (پیشنهادی، در انتظار تأیید و ثبت نهایی)" : ""));
+    line.className = debt ? "company-balance-debt" : "company-balance-credit";
+    line.style.color = debt ? "#f87171" : "#34d399";
+    line.style.fontWeight = "800";
+    line.setAttribute("data-balance-type", debt ? "debt" : "credit");
+    return line;
+  }
+
   function describeTrip(view, trip) {
     const settled = trip.status === "settled" && trip.settlement;
     const finance = trip.settlement;
     view.replaceChildren(
       element("h3", trip.data.tripTitle),
       element("p", "وضعیت پرونده: " + states[trip.status]),
-      element("p", settled
-        ? "خالص دریافتی نهایی راننده: " + formatToman(finance.finalToman)
-        : "خالص دریافتی نهایی: در انتظار بازبینی، کارمزد و تأیید مدیر"),
+      element("p", "تسویه نهایی: " + (settled ? "ثبت‌شده" : "در انتظار بررسی حسابداری، تأیید مدیر و ثبت تسویه")),
       element("p", "مصرف کل: " + formatNum(trip.totals.totalConsumed) + " لیتر"),
       element("p", "جمع خرید و جریمه مرزی: " + formatToman(trip.totals.borderCostsToman)),
       element("p", "جمع هزینه سفر: " + formatToman(trip.totals.totalExpensesToman))
     );
+    if (settled) view.append(financeBalanceNode(finance.finalToman));
+    else if (finance && activeUser.role !== "driver") view.append(financeBalanceNode(finance.finalToman, true));
     if (finance && (settled || activeUser.role !== "driver")) {
       const labels = [
         ["مانده محاسباتی اولیه",finance.preliminaryToman],
@@ -171,10 +184,9 @@
       ];
       for (const [label,value] of labels)
         view.append(element("p",label+": "+formatToman(value)));
-      if (!settled && activeUser.role !== "driver")
-        view.append(element("p","مانده پیشنهادی حسابداری: "+formatToman(finance.finalToman)+" (غیرقطعی)"));
+
     } else if (activeUser.role !== "driver" && Number.isFinite(trip.totals.netPayoutToman)) {
-      view.append(element("p","مانده محاسباتی اولیه (غیرقطعی): "+formatToman(trip.totals.netPayoutToman)));
+      view.append(element("p","مانده محاسباتی اولیه (غیرقطعی): "+(trip.totals.netPayoutToman < 0 ? "−" : "")+formatToman(Math.abs(trip.totals.netPayoutToman))));
     }
     for (const [label,value] of [
       ["تاریخ شروع سفر",formatTripDate(trip.data.tripDate)],
@@ -239,9 +251,12 @@
     if(role === "accounting" && trip.status === "approved") {
       const note=input("text",1000);
       view.append(field("شماره پیگیری یا سند پرداخت",note));
-      view.append(button("ثبت پرداخت و نهایی کردن تسویه",async()=>{
+      const debt = finance?.finalToman < 0;
+      view.append(button(debt ? "ثبت بدهی نهایی راننده" : "ثبت پرداخت و نهایی کردن تسویه",async()=>{
         if(!note.value.trim())throw Error("invalid_text");
-        if(!confirmLocalized("پرداخت انجام شده و پرونده تسویه نهایی شود؟"))return;
+        if(!confirmLocalized(debt
+          ? "مانده منفی به عنوان بدهی راننده ثبت و پرونده نهایی شود؟ این کار به معنی دریافت وجه نیست."
+          : "پرداخت انجام شده و پرونده تسویه نهایی شود؟"))return;
         await api("trips/"+trip.id,"PATCH",{action:"settle",revision:trip.revision,note:note.value});
         await refresh();
       }));
