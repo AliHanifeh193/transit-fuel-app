@@ -77,6 +77,8 @@
         show(sectionCards[0]);
         show(sectionCards[1]);
         show(sectionCards[2]);
+        show(sectionCards[3]); // Border fuel purchases and fines
+        show(sectionCards[4]); // Domestic and foreign trip expenses
       }
     } else if (key === "reports") {
       show(sectionCards[5]);
