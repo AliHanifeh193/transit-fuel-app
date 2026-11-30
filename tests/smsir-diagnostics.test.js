@@ -22,7 +22,7 @@ test("SMS.ir acceptance diagnostics do not expose phone, code or API key", async
       const body=JSON.parse(options.body);
       assert.equal(body.templateId,488043);
       assert.equal(body.parameters[0].name,"CODE");
-      return {ok:true,status:200,json:async()=>({status:1,data:{messageId:123456789}})};
+      return {ok:true,status:200,json:async()=>({status:1,data:{messageId:987654321}})};
     }});
   } finally {
     console.info = original;
