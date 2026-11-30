@@ -47,11 +47,24 @@ async function sendViaSmsIr(phone, code, {env=process.env, fetchFn=fetch} = {}) 
       parameters:[{name:param,value:code}]
     })
   });
-  if (!response.ok) throw Error("smsir_http_error");
+  // Operational diagnostics: never log the phone number, OTP, API key or response body.
+  // HTTP acceptance and provider acceptance do NOT guarantee handset delivery.
+  if (!response.ok) {
+    console.warn("TRANSIT_SMSIR_HTTP_ERROR", JSON.stringify({httpStatus:response.status}));
+    throw Error("smsir_http_error");
+  }
   const result = await response.json();
   if (Number(result?.status) !== 1 || !result?.data?.messageId) {
+    const providerStatus = Number(result?.status);
+    console.warn("TRANSIT_SMSIR_REJECTED", JSON.stringify({
+      providerStatus:Number.isSafeInteger(providerStatus)?providerStatus:null
+    }));
     throw Error("smsir_delivery_not_accepted");
   }
+  console.info("TRANSIT_SMSIR_ACCEPTED", JSON.stringify({
+    messageId:String(result.data.messageId).slice(0,64),
+    deliveryConfirmed:false
+  }));
 }
 
 function assertBulkSmsSettings(env = process.env) {
